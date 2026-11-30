@@ -50,7 +50,7 @@ export interface BackgroundRun {
   error?: string;
   /** While the run executes: its current command and when it last printed anything. */
   activity?: ActivitySnapshot;
-  /** Whether the run's processes are known to be gone (ADR 0005). */
+  /** Whether the run's processes are known to be gone. */
   cleanup?: CleanupRecord;
 }
 /** The TypeScript shape of each factory.proto message, as callers send and receive it. */

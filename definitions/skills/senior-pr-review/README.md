@@ -1,4 +1,4 @@
-> **Factory copy.** Adapted from `~/.claude/skills/senior-pr-review` (commit b83d0df, v4.0.3). The backend appends `SKILL.md` to the system prompt of each PR review chat. Changes: the review saves a JSON payload that the app shows as its Report screen, instead of rendering HTML. The renderer, A/B harness and evals are not copied. Review profiles in `profiles/` are defaults; a project setting can replace them.
+> **Factory copy.** Adapted from `~/.claude/skills/senior-pr-review` (commit b83d0df, v4.0.3). The backend appends `SKILL.md` to the system prompt of each PR review chat; the payload format, sub-agent briefs and posting steps are in `references/`, read only when a step needs them, so each model call carries less fixed prompt. Changes: the review saves a JSON payload that the app shows as its Report screen, instead of rendering HTML. The renderer, A/B harness and evals are not copied. Review profiles in `profiles/` are defaults; a project setting can replace them.
 
 # senior-pr-review
 

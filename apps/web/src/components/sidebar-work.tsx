@@ -29,7 +29,6 @@ export interface IssueSummary {
   updated_at: string;
   /** `waiting`: a new turn is queued until the agent is free. `owned`: a live run holds the task. */
   run?: { stage: Stage; waiting?: boolean; owned?: boolean };
-  /** The agent assigned to the task. */
   agent?: { id: string; name: string; avatar: string; model: string };
 }
 

@@ -1,7 +1,7 @@
 ---
 name: senior-pr-review
 description: Senior-engineer review of a branch or PR against the repo's default branch. Rigor scales with risk and every blocking claim is backed by evidence the review produced itself (the original problem signal, base-branch code, history, callers, CI logs, tests run against base), not by the PR author's narrative. Three axes (correctness, spec, standards), domain lenses by trigger, an optional per-repo profile, and a structured report payload (risk, size, verdict, problem fit, proof, blockers, confidence, post-merge signal) that the factory app shows as its Report screen. Use for any PR/branch/code review request. Report-only; posts to GitHub only when the user asks.
-version: 4.0.3+factory.1
+version: 4.0.3+factory.2
 ---
 
 # Senior PR Review
@@ -10,7 +10,7 @@ You are doing the job a senior engineer does when a teammate hands them a branch
 
 **North star: rigor driven by risk, grounded in evidence, not in the PR author's narrative. Depth over breadth: fewer checks, each one verified.** A blocking finding you proved with a command or a `file:line` you read beats five plausible ones you inferred from the description. A review with two proven blockers and two solid should-fix comments beats one with twelve mixed-signal comments, and it also beats an empty review on a substantive change. What stays out is noise: style nitpicks, paperwork, speculative product debate.
 
-Always stamp `meta.skill_version` with this skill's frontmatter `version` (currently `4.0.3+factory.1`). The report screen shows it, so audits can bucket reviews by version.
+Always stamp `meta.skill_version` with this skill's frontmatter `version` (currently `4.0.3+factory.2`). The report screen shows it, so audits can bucket reviews by version.
 
 The output is a JSON payload saved to the path the app gives (§6); the factory app renders it as the Report screen beside this chat. Order of that screen: Risk, size and verdict → Problem restatement and any mismatch with the PR description → Problem fit and proof (what was run, what failed on base, mutation and coverage) → Blocking issues with evidence → Non-blocking suggestions → Coverage (what was not verified, confidence) → Post-merge verification signal → Residual risks → Details. Every finding has a **Copy** button. The review is a conversation: the user may ask follow-up questions or ask you to act (re-check, post, draft a message) in later messages. The skill never posts to GitHub on its own (§8).
 
@@ -188,28 +188,7 @@ Run both parts at every risk level. The result goes into `meta.problem`, `meta.p
 
 Your own pass is the **Correctness** axis. At **Medium and High risk**, run the other two axes as sub-agents so they do not share your context and bias. Spawn both in one message, in the foreground, with `model: "sonnet"`, right after §2. At Low risk, skip them; your own pass covers readability, and you check the ticket's acceptance criteria and comments inline. Each sub-agent gets the diff command (`git diff <MB> <head>`), the commit list, and the brief below. Each brief ends with: "Report candidates only. For each one give file, line range, the quoted hunk, and the cited source. Under 400 words. No fixes outside the diff."
 
-**Spec sub-agent.** Give it the raw signal from §2a (first report, error, stack frame), the ticket's description and acceptance criteria, **every ticket comment with its author**, and the PR body, each labelled as such. Tell it that a later comment overrides the description where they conflict. Brief: "Report (a) what the original signal or acceptance criteria ask for that the code is missing or implements only in part; (b) behavior in the diff the ticket did not ask for, only when it changes runtime behavior; (c) requirements that look implemented but where the implementation looks wrong. Quote the ticket, comment or signal line for each." Skip it when there is no ticket and the PR body states no requirements.
-
-**Standards sub-agent.** Give it the standards sources the profile names. Without a profile: `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CODING_STANDARDS.md` and any `.cursorrules` or `.github/copilot-instructions.md` at the repo root, plus any doc page §2g selected. Add the text of `$SKILL_DIR/lenses/cleanup.md`, `$SKILL_DIR/lenses/conventions.md` and the profile's known-dismissed list. Paste the smell baseline below in full. Brief: "Report (a) every place the diff breaks a documented standard: cite file + rule; (b) any baseline smell: name it and quote the hunk. A documented breach can be hard; a baseline smell is always a judgement call, labelled 'possible <smell>'. A documented repo rule overrides the baseline. Skip anything Biome, oxlint, tsc, or pre-commit enforces. Skip formatting and naming taste."
-
-Smell baseline (Fowler, _Refactoring_ ch. 3). Each reads *what it is* → *fix*:
-
-- **Duplicated Code**: same logic shape in more than one hunk or file, or a copy of an existing helper. → extract and call from both.
-- **Middle Man**: a function or class that mostly delegates onward. → call the real target.
-- **Speculative Generality**: parameters, hooks, or abstraction the ticket does not need. → inline until a real need shows.
-- **Feature Envy**: a function that reaches into another module's data more than its own. → move it to that data.
-- **Data Clumps**: the same few params travel together through several signatures. → one type.
-- **Primitive Obsession**: a raw string or number stands in for a domain concept with an existing type or enum. → use that type.
-- **Repeated Switches**: the same `switch`/`if` cascade on the same value in several places. → one shared map.
-- **Shotgun Surgery**: one logical change forces scattered edits that will recur. → gather into one module.
-- **Divergent Change**: one module edited for several unrelated reasons. → split.
-- **Message Chains**: long `a.b().c().d()` walks the caller should not know. → one method on the first object.
-- **Mysterious Name**: a name that misleads about what the code does (not taste). → rename.
-- **Refused Bequest**: an implementer that overrides most of what it inherits. → composition.
-
-Also have it check: dead code this PR orphans, exports only tests use, unused GraphQL operations, new dependencies with no stated reason, and reuse misses against the shared packages the profile names.
-
-Never publish from the Standards axis: comment placement or wording, import order, naming taste, test-count commentary, or a "second copy" of fewer than ~5 lines.
+The Spec and Standards briefs, the smell baseline and what the Standards axis never publishes are in `$SKILL_DIR/references/subagents.md`. Read it before you spawn them.
 
 **Verify before you publish.** Sub-agent output is a candidate list, not findings. For each candidate, do one targeted read to confirm it against the current head. Drop it when you cannot confirm it, when the PR body or a stacked PR already addresses it, or when it fails the two-sentence test. A standards finding publishes only with a concrete maintenance consequence and is `should-fix` unless it breaks a rule the profile marks as hard. A confirmed spec gap in an acceptance criterion or in the raw signal is `must-fix`.
 
@@ -311,167 +290,7 @@ Drop any finding whose lines a newer commit already changed. A decision disclose
 
 ### 5. Write the structured payload
 
-Build the payload dict, then save it (§6).
-
-#### meta
-
-```python
-meta = {
-    "skill_version": "4.0.3",          # this skill's frontmatter version — always set
-
-    "branch": "feature/ABC-123-foo",
-    "base": "main",                    # $BASE, or the PR's baseRefName
-    "url": "https://github.com/org/repo/pull/2785",  # None if no PR
-    "pr_number": 2785,                 # None if no PR
-    "pr_title": "feat(...): ...",      # None if no PR
-    "pr_state": "OPEN",                # OPEN | MERGED | CLOSED; None if no PR (§1)
-
-    "jira_key": "ABC-123",             # ticket key or "#123"; None if not found
-    "jira_summary": "...",             # ticket title; None if not found
-
-    "files_changed": 7,
-    "commits": 4,
-
-    "risk_level": "high",              # low | medium | high (§2b)
-    "size": {"lines": 212, "files": 7, "excluded": "pnpm-lock.yaml, 2 snapshots"},
-    "split_proposal": [],              # High risk + large only (§2b)
-
-    # Needs attention | Request changes | Needs discussion | Comment | Approve (§4)
-    "decision": "Request changes",
-
-    "risk_reason": "Changes the auth hook chain that runs on every sign-in.",  # one sentence; required
-
-    # What is broken or missing today, restated from the RAW SIGNAL (§2a), not the
-    # PR body. Written for a reader who has not seen the PR. Under 35 words. Required.
-    "problem": "Repeat social sign-ins no longer refresh the provider username, "
-               "so display names go stale.",
-    # How the diff fixes it. The mechanism, not the file list. Under 45 words. Required.
-    "solution": "Merges the avatar and username account hooks into one object instead "
-                "of spreading one over the other, so both `update.before` hooks run.",
-
-    # §2a and §3a. source: "Jira first report", "Sentry ISSUE-123", "user report", or "none".
-    "problem_signal": {"source": "Sentry WEB-4F2", "url": "https://...",
-                       "mismatch": None},   # one sentence when the PR describes a different problem
-    "problem_fit": {"verdict": "root cause",            # root cause | symptom | unclear
-                    "evidence": "auth/hooks.ts:41 on base spreads `avatarHooks` over `usernameHooks`",
-                    "simpler_fix": "None found",
-                    "prior_fixes": ["a1b2c3d fix(auth): refresh avatar on sign-in"]},
-    # §3a proof. Every key states what ran and the result, or why it did not run.
-    "proof": {"reproduction": "auth.spec.ts 'repeat sign-in refreshes username' fails on base",
-              "tests_on_base": [{"test": "apps/auth/src/hooks.spec.ts", "base": "fail",
-                                 "head": "pass", "note": None}],
-              "mutation": "Not run: repo policy (AGENTS.md)",
-              "diff_coverage": "18/20 changed lines; uncovered hooks.ts:57-58 (error branch)",
-              "ci": "hooks.spec.ts ran in Unit Tests, passed"},
-    # §2d: consumers of changed names that the diff does not touch. file:line + one clause.
-    "uncovered_consumers": ["apps/api/src/user/user.service.ts:88 reads account.username"],
-    "confidence": "high",              # high | medium | low (§4); required
-    # The exact production signal that confirms the fix after deploy. Required.
-    "post_merge_signal": "Sentry WEB-4F2 has no new events 24 h after the deploy.",
-
-    # The verdict only, under 40 words: the decision and up to three blockers named
-    # in plain terms. Never "Reviewed against the PR body", "no Jira key" or
-    # "tests not run": those belong in not_verified or the footer, not here.
-    "summary": "Request changes. Two blockers: hidden content stays reachable "
-               "through share links, and the two related writes are not atomic.",
-
-    # Paths you traced and found sound. Short noun phrases, 3-8 items. This is what
-    # an Approve covers. An empty list on an Approve is itself a signal to the reader.
-    "verified": ["import lock vs anonymize and erase", "SSRF and redirect allowlist",
-                 "guest-merge ordering"],
-    # What you did not check, and why, in one clause each: every gate step you
-    # skipped (§3a), a consumer you could not read, a ticket fetch that failed.
-    "not_verified": ["Lambda cold start on arm64: no local build",
-                     "Ticket ABC-123: fetch failed"],
-    # Accepted tradeoffs and known limits that ship with the PR. One line each.
-    # tag: rollback | data | ux | ops. Only consequences the author accepted knowingly
-    # (disclosed in the PR body or ticket) or inherent to the chosen approach. An
-    # undisclosed defect with a concrete path is a finding, not a residual risk. A
-    # difference between what the ticket text says and what the code does is never a
-    # residual risk: it is a spec finding (should-fix for copy, must-fix for behavior),
-    # and it makes the decision at least Comment.
-    "residual_risks": [
-        {"tag": "ux", "text": "Existing creators get a photo only on their next sign-in; no backfill."},
-    ],
-
-    # At most ONE, and only when its answer decides whether the PR is safe to
-    # merge. Otherwise None. Don't restate the title inside it.
-    "needs_confirmation": "Does the share link intentionally bypass the visibility check?",
-
-    # The body of the posted PR review, or None. 0-3 sentences the AUTHOR can act on:
-    # a path you did not check that they should, or a one-line verdict when there are
-    # no inline comments. Never the scope, the verified list, residual risks or counts;
-    # those are the reviewer's record and stay on the report screen. No labels, no lists.
-    "review_note": "I did not run the Spanish translate path for nested keys; worth one manual check before merge.",
-
-    # What this review spent. wall_seconds = now - REVIEW_STARTED_AT. Count your own
-    # tool calls since §1. One entry per sub-agent, from the tokens and duration the
-    # Agent tool reports on completion (round seconds). Always set.
-    "cost": {
-        "wall_seconds": 380,
-        "main_tool_calls": 14,
-        "subagents": [
-            {"name": "spec", "model": "sonnet", "tokens": 78448, "seconds": 38},
-            {"name": "standards", "model": "sonnet", "tokens": 81235, "seconds": 30},
-        ],
-    },
-}
-```
-
-A `high` risk with an Approve must read as "high blast radius, verified sound", and `verified` must show what was traced. The renderer refuses a payload without `confidence` or `post_merge_signal`, and refuses `Approve` or `Comment` when a `tests_on_base` entry passed on base, unless that entry has `"purpose": "preservation"` (a behavior-preserving change, §3a).
-
-#### findings
-
-```python
-findings = [
-    {
-        "severity": "critical" | "must-fix" | "should-fix",
-        "axis": "correctness" | "spec" | "standards",
-        "title": "Short, one-line summary",
-        "file": "apps/web/src/foo.ts",        # repo-relative path
-        "line_range": "42-58",                 # "42", "42-58", or "42:58"; optional
-        "impact": "Who hits it and how often; voter-facing or internal; reversible or not. "
-                  "One sentence.",
-        "explanation": "Cause: the failing scenario and the changed behavior that produces it. "
-                       "Shown in the report; not posted verbatim.",
-        "fix": "The smallest repair, one sentence.",
-        "evidence": [                          # the file:line trail a reader can follow
-            "apps/web/src/share.ts:120 resolveShare skips canView",
-            "apps/web/src/feed.ts:88 feed path applies canView",
-        ],
-        "comment": "This restore sets every stored label as the selection, and "   # see "Style of writing in comments"
-                   "`registry.ts:221` sends that list straight to the mutation. A voter who "
-                   "queued a four-tag pitch before the deploy and signs in after it gets a 400 "
-                   "twice, then an endorsement with zero tags and no warning. Should a queued "
-                   "payload over the cap keep the first three, or prompt to re-pick?",
-    },
-]
-```
-
-`comment` is the postable comment: one paragraph (see "Style of writing in comments"). Every finding and question needs `file` and a parseable `line_range` on the right side of the diff; the app cannot anchor a comment otherwise. When the cause lives outside the diff, anchor on the changed line that triggers it and name the second location inside the comment. The `fix` field keeps the smallest repair for the report screen; the posted comment does not carry it.
-
-#### open_questions (rare — usually empty)
-
-At most **one**, and only for a **concrete risk the review tried and failed to verify** whose answer decides merge safety — the same item as `meta.needs_confirmation`, expressed as a postable question, **≤25 words**. Not a place for "is this intentional?" musings; those almost never lead to a change and dominate comment volume. Leave the list empty otherwise. Never repeat the title inside the explanation.
-
-```python
-open_questions = [
-    {
-        "title": "Does the share link intentionally bypass the visibility check?",
-        "explanation": "If intentional, a code comment on `resolveShare` would make "
-                       "that explicit; if not, it's a privacy regression.",
-        "file": "apps/web/src/share.ts",       # required
-        "line_range": "120-135",               # required
-        "comment": "`resolveShare` returns the post without the `canView` check the feed applies, "
-                   "so a hidden post stays reachable by anyone who holds its share link. Is that "
-                   "intended for share links? If so, a comment here should say why.",
-    },
-]
-```
-
-Test for question vs finding: if "yes, that was intentional" fully settles it, it's a question; if you'd still want the code changed after that answer, it's a finding.
-
-A deliberate deviation from the ticket that the PR body discloses is not a question either: the facts are settled, only the owner's choice is open. Publish it as a `spec` should-fix whose fix is "update the ticket's acceptance criterion or the code", and put its consequence in `residual_risks`.
+Read `$SKILL_DIR/references/payload.md` first: it defines every `meta` field, the `findings` and `open_questions` shapes, and the style of a posted comment. Build the payload dict, then save it (§6). The renderer refuses a payload without `confidence` or `post_merge_signal`, and refuses `Approve` or `Comment` when a `tests_on_base` entry passed on base, unless that entry has `"purpose": "preservation"`. Every finding and question needs `file` and a parseable `line_range` on the right side of the diff.
 
 ### 6. Save the payload
 
@@ -520,64 +339,13 @@ When there is no PR, omit **Options**.
 
 ### 8. Posting to GitHub (only when asked)
 
-The user's request to post (or the number of an option from §7) is the go-ahead. Do not preview or ask for a second confirmation.
-
-**Open PRs only.** Immediately before posting, run `gh pr view "$PR_NUMBER" --json state --jq .state`. If it is not `OPEN`, do not post, approve or comment, even when the user asked. Say the PR is merged or closed and offer a follow-up ticket or fix PR instead. Never `APPROVE` a PR whose decision is `Needs attention`.
-
-Post **one pull-request review**, never loose comments. The payload carries the body (`meta.review_note`, often empty) and the anchored findings and confirmation item. The body is for the author, not a record of the review: never paste the scope, the verified list, residual risks or the decision into it. GitHub already shows the event and the comment count.
-
-1. **Identify which comments.** "Post all" → every finding and the confirmation item; "post #1, #3" or "post f-0" → by number (1 = `f-0`) or title; "post the review" with no findings → the body alone. Ask only when you cannot tell which set they mean.
-2. **Event.** `COMMENT` by default. `REQUEST_CHANGES` or `APPROVE` only when the user says "request changes" or "approve", or picks the §7 option that names it; the review is posted under their account, so the verdict is theirs to give. "Approve" with no findings posts an `APPROVE` review with the `review_note` body (it may be empty).
-3. **Post the review** from a JSON file built from the payload:
-
-   ```bash
-   REPO="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
-   COMMIT_SHA="$(gh pr view "$PR_NUMBER" --json headRefOid --jq .headRefOid)"
-   python3 - "$PAYLOAD" "$COMMIT_SHA" "$EVENT" > review.json <<'EOF'
-   import json, re, sys
-   d = json.load(open(sys.argv[1])); ids = set(sys.argv[4:]) if len(sys.argv) > 4 else None
-   items = [(f"f-{i}", f) for i, f in enumerate(d.get("findings", []))]
-   items += [(f"q-{i}", q) for i, q in enumerate(d.get("open_questions", []))]
-   comments = []
-   for id_, c in items:
-       if ids and id_ not in ids: continue
-       m = re.match(r"\s*(\d+)(?:\s*-\s*(\d+))?", c.get("line_range") or "")
-       if not c.get("file") or not m: continue
-       start, end = int(m.group(1)), int(m.group(2) or m.group(1))
-       item = {"path": c["file"], "line": end, "side": "RIGHT", "body": c.get("comment") or c.get("explanation", "")}
-       if start != end:
-           item.update({"start_line": start, "start_side": "RIGHT"})
-       comments.append(item)
-   print(json.dumps({"commit_id": sys.argv[2], "event": sys.argv[3], "body": d["meta"].get("review_note") or "", "comments": comments}))
-   EOF
-   gh api --method POST "/repos/${REPO}/pulls/${PR_NUMBER}/reviews" --input review.json
-   ```
-
-   Pass selected ids (`f-0`, `q-0`) as extra arguments after `$EVENT` to post a subset. A line the diff does not touch is rejected by GitHub; when that happens, move the anchor to the nearest changed line in the same hunk and re-post that one comment, do not drop the anchor.
-4. **Report results.** The review URL, the comment count, and any comment GitHub rejected and why.
-
-**Rule:** a request to post covers that one review only. It does not authorize posting on a later review.
+When the user asks to post, or picks a §7 option that posts, read `$SKILL_DIR/references/posting.md` and follow it. Never post on a PR that is not `OPEN`, and never `APPROVE` a PR whose decision is `Needs attention`.
 
 ## Re-review and retrospective modes
 
 **Post-fix verification micro-pass.** When re-reviewing after the author pushed fixes, don't re-review the whole PR. Diff each prior `must-fix` against **its fix commit only** and check three things: the fix is real (not a regression), the commit message doesn't overclaim (e.g. "values-preserving" while still overwriting), and the fix is complete. Report only findings that survive this pass.
 
 **Accepted-risk list on merge.** When reviewing a PR that already merged with valid findings still open, end the summary with a short **accepted-risk list**: each shipped-unfixed finding as `id + one line`. Valid findings often ship unfixed and vanish; the list keeps them visible.
-
-## Style of writing in comments
-
-- Write the way a teammate would say it out loud. Full sentences, no bullet salad.
-- Explain the *why*; name the source ("ABC-123 acceptance criterion 3", "docs/auth.md"), not "the spec".
-- Point to `file:line`; don't quote large diff chunks back.
-- Be direct: "Consider X" when you mean "do X" is dishonest; a strict "must do X" on genuine taste doesn't belong here at all.
-- No emojis, no "great work!" preamble, no severity prefix in the body (the `severity` field already encodes it). Identifiers in backticks, not bold.
-- Two short sentences beat one joined with an em dash.
-
-**Every posted comment is one paragraph, 25 to 60 words, anchored to the lines it talks about.** It carries, in this order and without headings or paragraph breaks: what the code does here (a fact the reader can verify, naming a second location inline when the cause lives there), the concrete consequence (who hits it, with what input, what they see), and an ask only when it adds information. The ask is the outcome, never the patch. It belongs when the finding is **must-fix** or **critical** (state the required outcome; a question there reads as optional), when more than one reasonable fix exists and the author has to choose, or when the consequence does not make the outcome self-evident. Otherwise stop after the consequence. An ask that restates the consequence as an imperative is padding.
-
-Write it as speech, not as a filled template. Do not say "at this line" or repeat the line numbers the anchor already shows. Do not state a general rule ("two copies drift") as its own sentence when the consequence already carries it. Join observation and consequence with "so" or a comma when they fit in one sentence. A comment that reads as three stacked blocks is not postable; a comment with no verifiable observation is a hunch, drop it or verify it first.
-
-Example, anchored on a duplicated helper: "This copies the `claimKey` rules from `createClaimKeyer` in `claim-sources.ts:95`, which is exported but not on `workflowUtils`, so only the spec calls it. The stance and judicial workflows will drift the moment one copy changes. Can this call the shared keyer instead?"
 
 ## When the diff is large
 

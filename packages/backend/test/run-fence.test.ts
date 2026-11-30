@@ -1,4 +1,4 @@
-// The ownership fence on run.json (ADR 0005): an old backend's finalize cannot overwrite a newer owner.
+// The ownership fence on run.json: an old backend's finalize cannot overwrite a newer owner.
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

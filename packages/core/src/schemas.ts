@@ -164,7 +164,7 @@ export const StepAttempt = z.looseObject({
   error: z.string().optional(),
   /** An agent turn that changed nothing, steered once (or already steered): the next one settles. */
   no_change_steered: z.boolean().optional(),
-  /** Set when the call ended with no result and the driver ran it once more (ADR 0107). */
+  /** Set when the call ended with no result and the driver ran it once more. */
   retried: z.literal('no-result').optional(),
 });
 export type StepAttempt = z.infer<typeof StepAttempt>;
@@ -388,7 +388,7 @@ export const StepLimits = z.looseObject({
    * The call is stopped after this long with no message from the model. While a tool call is open
    * (a long test run, a delegated child task) the model sends nothing, so the limit is 4 times
    * longer, capped by the wall-clock limit; the stop reason names the open tool. Real activity,
-   * not elapsed time, is the rule (ADR 0061): a hung tool still stops.
+   * not elapsed time, is the rule: a hung tool still stops.
    */
   stall_minutes: z
     .number()

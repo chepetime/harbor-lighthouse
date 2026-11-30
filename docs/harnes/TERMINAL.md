@@ -1,7 +1,7 @@
 # Terminal workflow
 
 1. Confirm `pwd` and `git status --short` in the assigned worktree.
-2. Locate files with `rg --files <package>`; search the relevant symbol with `rg -n <symbol> <package>`. Read the matching range before expanding scope.
+2. Locate files with `rg --files <package>`; search the relevant symbol with `rg -n <symbol> <package>`. Read the matching range before expanding scope. The root `.ignore` hides the lockfile, generated RPC descriptor, recorded test streams, size baselines and dated planning snapshots from `rg`; add `--no-ignore-dot` when one of them is the subject.
 3. Run the smallest check that exercises the changed behavior. A pure package test runs as `node --test packages/<package>/test/<name>.test.ts`; web uses Vitest, described in [browser checks](BROWSER.md). Rules about the repository itself (links, hooks, factory commits) run as `node --test tests/repo`.
 4. Use [changed CI checks](../agents/ci.md) for cross-package changes. `pnpm check` is the full fallback when scope cannot be established.
 

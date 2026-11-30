@@ -58,7 +58,8 @@ export async function agentSkills(
       .map(async (name) => {
         for (const dir of dirs) {
           const text = await readFile(skillFile(dir, name), 'utf8').catch(() => undefined);
-          if (text) return `## Skill: ${name}\n\n${text.trim()}`;
+          // SKILL_DIR lets the skill's `$SKILL_DIR/...` files (lenses, references) resolve.
+          if (text) return `## Skill: ${name}\n\nSKILL_DIR: \`${join(dir, name)}\`\n\n${text.trim()}`;
         }
         return undefined;
       }),

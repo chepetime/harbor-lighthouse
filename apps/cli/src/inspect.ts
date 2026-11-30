@@ -142,3 +142,136 @@ export async function reviewDiagnose(root: string, project: string, number: numb
     turns,
   };
 }
+
+type Usage = {
+  input_tokens?: number;
+  cache_creation_input_tokens?: number;
+  cache_read_input_tokens?: number;
+  output_tokens?: number;
+};
+type Block = {
+  type?: string;
+  id?: string;
+  name?: string;
+  input?: unknown;
+  tool_use_id?: string;
+  content?: unknown;
+};
+type Event = Record<string, unknown> & { message?: { id?: string; usage?: Usage; content?: unknown } };
+type ToolResult = { chars: number; tool: string; input: string };
+
+const count = (v: unknown) => (Array.isArray(v) ? v.length : 0);
+const promptTokens = (u: Usage) =>
+  (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+
+/** Text length of a tool result, whether a string or a list of text blocks. */
+function resultChars(content: unknown): number {
+  if (typeof content === 'string') return content.length;
+  if (!Array.isArray(content)) return 0;
+  return (content as { text?: string }[]).reduce((n, b) => n + (b.text?.length ?? 0), 0);
+}
+
+/** Collects one turn's usage from its stream-json events. */
+class TurnUsage {
+  loaded?: Record<string, number>;
+  first?: Usage;
+  total: Usage = {};
+  cost?: number;
+  readonly calls = new Set<string>();
+  readonly uses = new Map<string, { tool: string; input: string }>();
+  readonly results: ToolResult[] = [];
+
+  add(e: Event) {
+    if (e.type === 'system' && e.subtype === 'init') this.init(e);
+    else if (e.type === 'assistant') this.assistant(e);
+    else if (e.type === 'user') this.user(e);
+    else if (e.type === 'result') this.result(e);
+  }
+
+  private blocks(e: Event): Block[] {
+    const content = e.message?.content;
+    return Array.isArray(content) ? (content as Block[]) : [];
+  }
+
+  private init(e: Event) {
+    const servers = Array.isArray(e.mcp_servers) ? (e.mcp_servers as { status?: string }[]) : [];
+    this.loaded = {
+      tools: count(e.tools),
+      mcp_servers_connected: servers.filter((s) => s.status === 'connected').length,
+      mcp_servers_listed: servers.length,
+      skills: count(e.skills),
+      slash_commands: count(e.slash_commands),
+    };
+  }
+
+  // One model call streams as several assistant events that share a message id.
+  private assistant(e: Event) {
+    if (e.message?.id) this.calls.add(e.message.id);
+    this.first ??= e.message?.usage;
+    for (const c of this.blocks(e))
+      if (c.type === 'tool_use' && c.id)
+        this.uses.set(c.id, { tool: c.name ?? '?', input: JSON.stringify(c.input ?? {}).slice(0, 120) });
+  }
+
+  private user(e: Event) {
+    for (const c of this.blocks(e)) {
+      if (c.type !== 'tool_result') continue;
+      const use = this.uses.get(c.tool_use_id ?? '') ?? { tool: '?', input: '' };
+      this.results.push({ chars: resultChars(c.content), ...use });
+    }
+  }
+
+  private result(e: Event) {
+    if (e.usage) this.total = e.usage as Usage;
+    if (typeof e.total_cost_usd === 'number') this.cost = e.total_cost_usd;
+  }
+
+  summary() {
+    const largest = [...this.results].sort((a, b) => b.chars - a.chars).slice(0, 5);
+    return {
+      ...(this.loaded ? { loaded: this.loaded } : {}),
+      model_calls: this.calls.size,
+      ...(this.first ? { first_call_prompt_tokens: promptTokens(this.first) } : {}),
+      input_tokens: this.total.input_tokens ?? 0,
+      cache_write_tokens: this.total.cache_creation_input_tokens ?? 0,
+      cache_read_tokens: this.total.cache_read_input_tokens ?? 0,
+      output_tokens: this.total.output_tokens ?? 0,
+      ...(this.cost === undefined ? {} : { cost_usd: this.cost }),
+      tool_results: { count: this.results.length, chars: this.results.reduce((n, r) => n + r.chars, 0) },
+      largest_tool_results: largest,
+    };
+  }
+}
+
+function parseEvent(line: string): Event | undefined {
+  try {
+    return JSON.parse(line) as Event;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What each turn of a PR review loaded and spent, from its stream: tools, MCP servers, skills and
+ * slash commands at start; model calls; the prompt size of the first call (the fixed cost every later
+ * call re-reads from cache); token totals; and the largest tool results. For before/after
+ * comparisons of prompt or tool changes.
+ */
+export async function reviewUsage(root: string, project: string, number: number) {
+  const dir = join(root, project, 'reviews', String(number));
+  if (!existsSync(dir)) throw new Error(`No review files in ${dir}.`);
+  const run = JSON.parse(await readFile(join(dir, 'run.json'), 'utf8')) as { turns?: { label?: string }[] };
+  const files = await readdir(dir);
+  const turns = [];
+  for (const [k, t] of (run.turns ?? []).entries()) {
+    const name = `turn-${k}.jsonl`;
+    const log = files.includes(name) ? await readFile(join(dir, name), 'utf8') : '';
+    const usage = new TurnUsage();
+    for (const line of log.split('\n')) {
+      const e = parseEvent(line);
+      if (e) usage.add(e);
+    }
+    turns.push({ turn: k, ...(t.label ? { label: t.label } : {}), ...usage.summary() });
+  }
+  return { dir, turns };
+}

@@ -20,9 +20,10 @@ test('skills come from Factory definitions first, then the skills shipped for Cl
   await mkdir(join(second, 'empty'), { recursive: true });
   assert.deepEqual(await availableSkills([first, second]), ['design', 'review']);
   const text = await agentSkills(['review', 'design', 'missing', '../etc'], [first, second]);
-  assert.match(text, /## Skill: review\n\nFrom definitions/);
-  assert.match(text, /## Skill: design\n\nDesign rules/);
-  assert.doesNotMatch(text, /Shadowed|missing|etc/);
+  // SKILL_DIR names the folder the skill came from, so its `$SKILL_DIR/...` files resolve.
+  assert.ok(text.includes(`## Skill: review\n\nSKILL_DIR: \`${join(first, 'review')}\`\n\nFrom definitions`));
+  assert.ok(text.includes(`## Skill: design\n\nSKILL_DIR: \`${join(second, 'design')}\`\n\nDesign rules`));
+  assert.doesNotMatch(text, /Shadowed|## Skill: (missing|\.\.\/etc)/);
 });
 
 test('the real skill folders include the PR review skill', async () => {

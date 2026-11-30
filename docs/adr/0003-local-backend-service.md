@@ -2,6 +2,8 @@
 
 Status: accepted for the first local-server slice (2026-11-16); later migration steps remain planned.
 
+The RPC names below are from that date, and several were renamed or removed since. The current list is `packages/backend-client/src/rpcs.ts`.
+
 Implemented: native gRPC reads/actions, shared composition, Effect 3 worker fibers/semaphore and spans, durable accepted run records, one worker, shared task locks, CLI forwarding, bounded progress-tail reads, persistent cost/log evidence, backend-owned diagnostics/team operations and structured web actions. `factory serve` uses the same lifecycle as the backend app. `pnpm backend` starts the service; `pnpm web` starts/reuses it. See [the operational guide](../local-backend.md).
 
 Deferred: streamed progress/SSE, generated record types beyond the JSON snapshot envelope, automatic crash/step recovery, cancellation, log rotation, pagination and GitHub operation reconciliation. Progress uses the existing page refresh. No HTTP-versus-gRPC performance advantage is claimed.

@@ -364,7 +364,7 @@ test('an agent session gets a check_change tool that runs the size and test gate
   assert.equal(done.stage, 'awaiting-approval');
 });
 
-// A model call that ends with no result is retried once (ADR 0107).
+// A model call that ends with no result is retried once.
 function failure(
   kind: string,
   toolCalls = 0,

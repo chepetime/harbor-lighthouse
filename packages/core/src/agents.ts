@@ -141,7 +141,7 @@ const CAPABILITY_TEXT: Record<Capability, string> = {
 };
 
 /**
- * The provider runtime versions the adapters were last checked against (phase 0 baseline). Each
+ * The provider runtime versions the adapters were last checked against. Each
  * entry point runs its own binary: SDK tasks use the Claude Code that the SDK package bundles,
  * detached review turns the `claude` on PATH, and Codex runs the `codex` on PATH. Another version
  * may work, but its lifecycle behavior is not verified. Update a pin only with new fixtures.

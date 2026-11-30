@@ -30,7 +30,7 @@ export interface ServerOptions {
  * Increases `<root>/backend-generation` and returns it. Call it only while holding `backend.lock`.
  * A missing or garbled file counts as 0, so the first start is generation 1. Run records carry the
  * generation of the backend that owns them; a backend that lost the lock by hand-removal and wakes
- * later holds an older number and its writes are fenced out (ADR 0005).
+ * later holds an older number and its writes are fenced out.
  */
 export async function nextGeneration(root: string): Promise<number> {
   const path = join(root, 'backend-generation');

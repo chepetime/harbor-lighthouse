@@ -1,6 +1,6 @@
 // A workspace agent's turn that changed nothing is steered once before it blocks the task: a
 // progress note ("tests still run; I commit next") looks the same as "nothing to do". The signals
-// are recorded state, never an agent's claim (ADR 0103): commits on the branch, what the agent
+// are recorded state, never an agent's claim: commits on the branch, what the agent
 // reported with set_status, and whether it posted a comment. The steer is a Factory message in the
 // same session, like a fix turn, and the attempt records `no_change_steered` so a restart cannot
 // grant another.

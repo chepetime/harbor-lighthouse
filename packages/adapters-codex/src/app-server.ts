@@ -1,5 +1,5 @@
-// Codex `app-server` (JSON-RPC over stdio) as a ModelRunner: phase 2 of the roadmap, selected
-// with FACTORY_CODEX_TRANSPORT=app-server. The protocol is experimental; this code is written
+// Codex `app-server` (JSON-RPC over stdio) as a ModelRunner, selected with
+// FACTORY_CODEX_TRANSPORT=app-server. The protocol is experimental; this code is written
 // against codex-cli 0.172.0 (see ../protocol/README.md for the schema parts it uses).
 //
 // One process per call: initialize, start or resume a thread, start one turn, read its stream,
@@ -35,8 +35,8 @@ import {
 
 /**
  * What the app-server runner enforces. Interrupt is native here. `descendantCleanup` holds because
- * a stop checks the server's process tree and reports `uncertain` when it cannot prove it is gone
- * (docs/runtime-baseline.md, "App-server (phase 2)"). Extra input during a turn is not offered yet.
+ * a stop checks the server's process tree and reports `uncertain` when it cannot prove it is gone.
+ * Extra input during a turn is not offered yet.
  */
 export const CODEX_APP_SERVER_CAPABILITIES: ProviderCapabilities = {
   ...PROVIDER_CAPABILITIES.codex,

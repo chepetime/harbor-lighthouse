@@ -4,33 +4,13 @@ The tasks that remain to fulfill the [product vision](VISION.md), grouped by pha
 
 ## Phase 0: baseline
 
-- [x] **Pin versions:** record the Factory revision and the Claude Agent SDK, Claude CLI and Codex CLI versions. `factory doctor` (`apps/cli/src/doctor.ts`) shows them and warns on an unsupported version.
-- [x] **Protocol fixtures:** capture sanitized streams from an SDK task, a detached review turn (`packages/adapters-claude/src/cli.ts`) and `codex exec --json`. Store them beside each adapter's tests. No credentials, no private repo text.
-- [x] **Lifecycle checks for the current paths:** resume, cancel during a shell tool, descendant cleanup and stderr, recorded in [docs/runtime-baseline.md](docs/runtime-baseline.md) by `scripts/capture-provider-fixtures.ts`.
 - [ ] **Cancel during model output** and a provoked rate limit: not captured yet (see the baseline's "Not covered yet").
 - [ ] **Codex cancel leaves the shell tool running** (baseline finding 1): stop the descendants or record cleanup as uncertain. Phase 2 interrupt, phase 4 cleanup record. *The app-server runner stops them and reports `clean` (verified); the default `codex exec` runner still reports `uncertain`.*
-- [x] **SDK tasks get 17 skills and 53 slash commands** with `settingSources: []` (finding 2): `skills: []` and `--disable-slash-commands` now give 0 and 0.
 - [ ] **Codex loads `~/.agents/skills`** despite `--ignore-user-config` (finding 3).
-- [x] **A stopped detached review turn has no exit code** (finding 4): in-process turns always write one, except at shutdown, where the missing file means interrupted. Detached turns still record the stop on the turn.
 - [ ] **Flaky cost assertion** in `packages/backend/test/features.test.ts:238`: once in about six full runs, the feature cost is 1.9 instead of 1.7, which suggests a step ran twice. It did not happen when the file ran alone.
-- [x] **Worktree paths with `%2F`:** `scripts/worktree.mjs` now maps `/` to `-`, and the tests use `fileURLToPath`. Vitest cannot load modules from a path with `%2F`.
-
-## Phase 1: shared contract
-
-- [x] **Execution and provider-session identity** in core ([ADR 0005](docs/adr/0005-execution-contract.md)): run records list `provider_sessions` as references. *Owner generation and early session saves move to phases 3–4.* Original scope: a Factory execution ID, its task or conversation link, parent execution, owner generation, and a separate provider-session record (provider, native ID, work directory, continuity scope, validity). Native session IDs never identify a task or conversation.
-- [x] **Tool-call and parent-call IDs** on `AgentEvent` (`packages/core/src/agents.ts`). The Claude SDK, review CLI and Codex adapters fill them.
-- [x] **Separate Codex stdout and stderr** (`packages/adapters-codex/src/index.ts`). Only protocol events renew activity. stderr goes to diagnostics.
-- [x] **Retry from evidence:** replace `!error.costUsd` (`packages/adapters-claude/src/index.ts:159`). Retry a rate limit only before turn acceptance and before any tool event. Unknown cost stays unknown.
-- [x] **Negotiated capabilities:** runners declare `capabilities`, with the baseline flags `interrupt`, `supplementalInput`, `callIds` and `descendantCleanup`. *Runtime `inspect()` of the CLI version moves to phase 2.* Original scope: each adapter declares its capabilities from provider, CLI version and policy (`inspect()`). `PROVIDER_CAPABILITIES` becomes the adapter default, not a provider fact.
-- [x] **Separate outcome and cleanup** on the terminal record: outcome (completed, failed, cancelled, interrupted) and cleanup (stop requested, native acknowledgement, process exit, descendants, uncertain). A slow cleanup never relabels a completed result as a hang.
-- [x] **Supplement receipts:** the type exists; no adapter takes extra input yet. the contract returns accepted, queued or rejected for extra input. The UI shows the receipt, not "sent".
 
 ## Phase 2: Codex app-server prototype
 
-- [x] **Transport behind a flag:** launch the pinned binary, keep stdin open, parse stdout frames apart from stderr, match request IDs, bound startup. `FACTORY_CODEX_TRANSPORT=app-server` selects `CodexAppServerRunner`; [baseline](docs/runtime-baseline.md#app-server-phase-2).
-- [x] **Thread continuity:** initialize, start or resume a thread, save the session identity before the turn counts as managed. *The `session` event comes before `turn/start`. Saving it durably is phases 3–4.*
-- [x] **Event normalization:** keep native item and tool IDs, deltas, tool start and result, terminal status and usage. Unknown events stay visible and never count as progress. *Deltas count as progress but give no event; text events come from completed messages, as with `codex exec`.*
-- [x] **Interrupt:** native turn interrupt, a bounded wait, then process-group termination. Record cleanup apart from outcome.
 - [ ] **Failed resume:** tell a rejected session from a broken transport. A fresh start says so and gets context rebuilt from the task. *Done in the adapter: `CodexResumeRejected` (`resumeRejected: true`). Open: no caller does the fresh start with rebuilt context yet.*
 - [ ] **Supplemental input and approvals:** only after a test against the pinned CLI. Tool screening stays refused for Codex until approval requests meet the step guard's controls. *The schema has `turn/steer`; not used, `supplementalInput: false`. Approval requests are declined; a guarded step is refused.*
 - [ ] **App-server isolation:** app-server has no `--ignore-user-config`, so user MCP servers and skills load ([finding 2](docs/runtime-baseline.md#app-server-findings)). Fix before the flag becomes the default.
@@ -40,38 +20,28 @@ The tasks that remain to fulfill the [product vision](VISION.md), grouped by pha
 
 ## Phase 3: Claude consolidation
 
-- [x] **Reviews and chats on the managed path:** Claude review turns run in-process on the SDK (`packages/adapters-claude/src/turn.ts`), with the same flags as `claude -p`. A real run confirmed that the automated-turn deny rules hold with `bypassPermissions`. `FACTORY_REVIEW_TRANSPORT=cli` is the rollback.
 - [ ] **Review turns end at a backend restart** (they ran on before): decide whether shutdown should wait for them, or resume them on start.
 - [ ] **Persistent sessions by workload policy** (review chats persist; task steps still choose per call): continuing work (implementation, research, review chats) persists and saves its session ID early. Classification and formatting calls stay disposable.
 - [ ] **Streaming input and interruption** through the SDK, advertised only after a check on the installed SDK and CLI.
-- [x] **Provider completion vs cleanup:** the SDK result is the outcome; stream or process cleanup after it is recorded apart.
-- [x] **Remove the review-only lifecycle** for migrated work: Claude turns use an abort, not `stopGroup`. The detached path stays for Codex and the rollback flag. A turn started by the detached CLI keeps its PID and finishes on that path.
 
 ## Phase 4: durable operations
 
-- [x] **Configuration manifest** per model call, on the run record (`manifests`): provider, runtime version, model, effort, tools, work directory, sandbox domains, MCP, guard, resume, limits, env variable names and a hash of the system prompt. No secret values. *Skills and MCP tool lists per call are not recorded yet.*
 - [ ] **Configuration precedence:** application → runtime → agent → project → execution overrides. Permission limits combine conservatively; an override never widens them.
 - [ ] **Restart reconciliation with fencing:** an ownership generation per execution. Unstarted work runs again. Running work with possible side effects becomes interrupted until reconciled. A PID alone proves nothing. This replaces the **Dead-run check** below.
 - [ ] **One scheduler:** limits per machine, provider account and agent, plus work-directory exclusivity, across tasks, chats, reviews and children. A parent that waits for children does not hold their slot.
 - [ ] **Separate timers** (lower priority: the default stall is 20 min and one Claude Bash call is capped at 10 min, so a quiet tool cannot stall today): startup, semantic inactivity and active-tool limits. Diagnostics never renew progress. Machine sleep does not count as silence.
 - [ ] **Usage checkpoints:** cumulative vs turn-local counters, reported vs estimated vs unavailable cost. Repeated snapshots are not counted twice.
 - [ ] **Stop and Halt** (below) on the new cancellation contract: Stop is a request, and the app says "stopped" only after evidence.
-- [x] **Review turns drain at shutdown** like task runs: they get `FACTORY_DRAIN_GRACE_MS`, then end as interrupted. A reply resumes them; nothing replays them.
-- [x] **Block new work while cleanup is uncertain:** run and revise wait while the last run's cleanup is `uncertain` (a `cleanup` blocker in the task controls). A person confirms with `factory task confirm-cleanup` or the task page button. The reasons stay on the record.
 
 ## Evidence receipts
 
-- [x] **Test-weakening gate:** verification fails when a change deletes a test file, adds a skip or focus marker, or removes more assertion lines than it adds (`packages/core/src/test-integrity.ts`). `allow_test_changes` on the task skips it.
 - [ ] **Allow test changes from the CLI and web**, as a person's explicit choice on revise, like `--accept-blocking`.
-- [x] **Signed receipt** per task (`receipt.json`): each claim is proven, not proven or failed, with its evidence, plus the run's manifests. Ed25519 key in `<data-root>/receipt-key/`. The PR body carries the claim list.
-- [x] **`factory receipt verify [--rerun]`:** checks the digest, the signature, this install's key and the head; `--rerun` runs the checks again.
 - [ ] **Receipt on the task page** and its digest in the PR body (the PR body has the claims, not the digest yet).
 
 ## From open-inspect/background-agents
 
 A cloud, multi-user system; most of it maps to the "Later" remote-runtime work. These ideas apply locally now:
 
-- [x] **Clean agent environment:** every agent launch (Claude tasks, review turns, Codex exec and app-server) gets an allowlist plus its own provider's credential (`packages/core/src/agent-env.ts`). Before, it got the backend's whole environment, including `.env` storage credentials. A profile adds names with `sandbox.pass_env`; `FACTORY_AGENT_ENV_ALLOW` adds names for every agent. A real Claude and Codex turn could not read a planted variable. Verification commands still run with the full shell environment.
 - [ ] **Queue a follow-up** sent while a review turn runs, instead of refusing it; the receipt says `queued` (`SupplementReceipt`).
 - [ ] **Named boot phases:** show "fetching", "preparing worktree", "setup", "agent starting" for a review or run, not only `preparing`.
 - [ ] **Durable child grants:** a `delegate` grant is in memory, so a child cannot be checked after a restart. Store the parent–child link.
@@ -80,8 +50,6 @@ A cloud, multi-user system; most of it maps to the "Later" remote-runtime work. 
 
 The direction is in [docs/vision/ui.md](docs/vision/ui.md). It can start now, beside the runtime phases.
 
-- [x] **Board home page:** Working, Needs me, In review and Ready columns over tasks, runs, inbox items and reviews, with counts. The rules are in `apps/web/src/lib/board.ts`. The project start screen is at `/projects/[project]`.
-- [x] **Task card:** title, resource line, PR and people, one live line from execution events with its age, and the next action only. The PR author is the only person shown: the data has no reviewers. Ready shows Merge only from the review decision; check status is not in the PR list yet.
 - [ ] **Sidebar:** Search, projects with their active tasks and state icons. (The "New task" button is in the board's top bar.)
 
 ## Phase 5: product generalization
@@ -104,40 +72,25 @@ These sections follow the earlier build order. They wait until after phase 4 unl
 
 ## Now
 
-- [x] **Decide task bb64645e** (LayerStack component): merged to `main` directly. The home page it targeted is now the project start screen, so `apps/web/src/components/layer-stack.tsx` still needs a place.
-- [x] **Use the new components in the web app:** `AgentFindings` for review findings and `AgentCheckpoints` for the stage timeline on the task page. Wait until the component work in the other session settles.
 - [ ] **First paid run on a real project:** take one change-elections feature end to end (the profile is approved). Do not mirror to Jira or open a PR until the run is checked.
-- [x] **Answer the open entity questions:** ticket vs task, feature vs epic, human PR reviews, a team above members. The new model in [docs/vision/entities.md](docs/vision/entities.md#where-the-earlier-entities-go) answers them.
 
 ## Vision steps 1–4: finish what is open
 
-- [x] **Trace page (UI agent):** one run as a span tree from `GetTrace`, with the time, tokens and cost of each span and the totals per subtree.
-- [x] **Weekly page (UI agent):** spend and tokens per day, cost and median time per PR, the reliability rates and call grading, from `GetMetrics`.
-- [x] **Inbox page (UI agent):** one list from `GetInbox` across all projects, on the home page, with `DismissInboxItem`. This replaces the per-page lists.
-- [x] **Tending toggle (UI agent)** in project settings. The settings form must keep the `tending` field, or a save turns tending off.
-- [x] **Feature gate screens (UI agent):** approve the spec and the board in the browser, not only through the RPCs.
 - [ ] **Tending gaps:** thread replies post as the signed-in `gh` account. (A removed `pr-opened` worktree now stops tending cleanly with an inbox item.)
-- [x] **Span ledger on Postgres:** the `factory_trace_events` read path has no test against a live database.
 - [ ] **Tool timings for review turns:** the turn log has no timestamps on either path. In-process turns can now add them when they write each line.
-- [x] **Store health view:** a count of spans with unknown cost, parent links that do not resolve, and ledger write errors.
 - [ ] **More end-to-end flows:** the inbox and tending, against the seeded build. (The feature flow from grill to QA is covered.)
 
 ## Vision step 5: links and team import
 
-- [x] **Run-to-ticket links:** every task run records its Jira ticket. Add the link where a task starts from a Jira issue, not only for feature tickets.
-- [x] **Team member records:** name, Jira identity and GitHub identity, linked to a project.
 - [ ] **Jira import:** the team's tickets per project, with type, status, assignee, and the created and resolved dates.
 - [ ] **GitHub import:** the team's PRs, with author, state, opened and merged dates, review rounds and reverts.
-- [x] **PR review records** from people and from agent runs, with reviewer, verdict, findings and time taken.
 - [ ] **Team baseline metrics:** lead time, review rounds and revert rate per ticket type, beside the same numbers for my agent-run work.
 
 ## Vision step 6: workflows, rules and controls
 
 - [ ] **Per-task workflows** in YAML: full, quick fix, research and manual, chosen by task class.
 - [ ] **Research workflow** for tasks classified as research.
-- [x] **Slicing rule:** each ticket is one deploy unit. The critic checks this before the board.
 - [ ] **Slicer:** split large tasks into smaller ones.
-- [x] **Size rule:** a PR has at most 400 non-test lines. Stop or slice when a diff is larger.
 - [ ] **Inline review at the gate:** threads on the diff in the app, not only approve or revise. Record the time I spend, not only the wait.
 - [ ] **Counsel step:** an agent judges each of my review comments before the coder acts on it.
 - [ ] **Browser QA** for web apps, behind a proxy, from the profile's `qa_targets`.
@@ -157,7 +110,6 @@ These sections follow the earlier build order. They wait until after phase 4 unl
 
 The design is in [docs/vision/tools-and-reviews.md](docs/vision/tools-and-reviews.md). The backend is the tool broker: agents get project tools through a backend MCP server, never credentials.
 
-- [x] **Tool catalog** in core: each tool has a name, a provider (GitHub, Jira, Confluence, Slack, Fathom, Figma, Sentry, New Relic, browser, local services), operations, and a level for each operation (`read`, `draft`, `publish`).
 - [ ] **Grants in project settings:** the tools of a project and the highest level of each. A workflow step can narrow them. Child tasks get the grants of their parent. Keep the `tending` and `tools` fields when the settings form saves.
 - [ ] **Broker MCP server:** extend the `delegate` server so that a grant token also exposes the project's tools at the step's level. Calls from another project's token fail.
 - [ ] **Credential store:** the backend holds the tokens (macOS Keychain, or the storage secrets), not the agent environment. `factory doctor` and the settings page show the status and expiry of each credential.
@@ -177,6 +129,10 @@ The design is in [docs/vision/tools-and-reviews.md](docs/vision/tools-and-review
 - [ ] **Browser tool** for QA: open the running app behind the proxy, take screenshots, read the console. Screenshots go to the QA report and the PR.
 - [ ] **Bot identity:** decide if the factory posts as my account or as a bot account. Every comment from an agent says so in a footer.
 - [ ] **Fake tool adapters** for tests, and one end-to-end flow where a run uses a broker tool.
+- [ ] **Outside MCP servers per agent:** the agent profile accepts `mcp` (`name`, `url`, `token_env`; `packages/core/src/agent-profiles.ts:18`), and the Claude adapter accepts `request.mcpServers`, allows their tools and still screens them with the guard (`packages/adapters-claude/src/index.ts:268`). Nothing reads `profile.mcp` or `token_env` into a turn yet, so the agent page says "Not available yet" (`apps/web/src/app/projects/[project]/agents/[id]/page.tsx:495`). Agent turns never load the user's own connectors: `settingSources: []`, `strictMcpConfig: true` and `ENABLE_CLAUDEAI_MCP_SERVERS=false` (`index.ts:278-306`), and Codex skips `config.toml`. Open questions:
+  - Decide whether this path stays or the broker replaces it. With `token_env`, the bearer token is sent in the agent's MCP config, which goes against "never credentials" above.
+  - Check whether the hosted Slack (`mcp.slack.com`) and Atlassian (`mcp.atlassian.com`) MCP servers accept a static bearer token from a backend. They mostly sign people in through a browser login.
+  - Add servers only to the agents that need them, because each one adds its tool definitions to the agent's context. Show the configured servers on the agent page and the MCP page.
 
 ## Automated PR reviews
 
@@ -205,12 +161,9 @@ The design is in [docs/vision/tools-and-reviews.md](docs/vision/tools-and-review
 - [ ] **Benchmark set first:** about 30 merged change-elections PRs with known results (comments from people that led to a change, reverts, hotfixes). Measure the current skill on it: precision, recall, cost, wall time.
 - [ ] **Context bundle per head SHA** in the backend: diff, stat, commits, ticket, CI logs, base versions of touched files, callers, history, review profile, `tests_on_base.sh` and `diff_coverage.py` results. Shared with tending and QA (the read cache in [Tools](#tools)).
 - [ ] **Triage in code:** risk, size and lens triggers from the skill's path rules (§2b, §3c), with a Haiku check only for open cases.
-- [x] **Reviewer definitions** in `definitions/reviewers/*.yaml`: name, lens file, trigger, model, effort, budget, tools, and which hunks it gets. The lens text stays in `definitions/skills/senior-pr-review/lenses/`.
-- [x] **Candidate schema** in core: file, lines, quoted hunk, evidence, proposed severity, confidence, specialist.
 - [ ] **Specialists as child runs:** each one is traced, budgeted and takes an agent slot. The bundle is the start of each prompt, so the specialists share the cache.
 - [ ] **Lead in judge mode:** a senior-pr-review mode that takes the candidates in the review context, verifies them, removes duplicates, applies the suppression lists and the cap, and writes the payload.
 - [ ] **Low risk stays a single pass** on Sonnet. Move `REVIEW_MODEL` from a constant to the router.
-- [x] **New lens: data and performance** (migrations, SQL, queries, hot paths).
 - [ ] **Codex as the adversarial second opinion** at High risk. Needs the Codex review-turn rules (step 6).
 - [ ] **Run the benchmark on the panel** and compare it with the current skill. Switch automatic reviews to the panel only if recall is higher and precision and cost are not worse.
 - [ ] **Specialist grading:** candidates that survive the lead and lead to a change, against cost, per specialist and per project. Move a weak specialist to a cheaper model or turn it off for that project.
@@ -230,7 +183,6 @@ The design and the paid-run numbers are in [docs/vision/models-and-costs.md](doc
 
 ### Router
 
-- [x] **Route decision type** in core: step, task class, size, risk, history, provider health, budget left → provider, model, effort, gateway, budget.
 - [ ] **Record each decision** on the model span: the route, the reason and the policy (pinned, learned, default).
 - [ ] **Pinned routes** in YAML per step and per task class. A pin always wins.
 - [ ] **Learned routes:** the cheapest route whose first-pass rate is within a margin of the best one, after a minimum number of runs.
@@ -244,12 +196,9 @@ The design and the paid-run numbers are in [docs/vision/models-and-costs.md](doc
 ### Cost tracing
 
 - [ ] **Price table** (versioned): input, output, cache write (5 min and 1 h), cache read and the batch discount per model. Compute the cost of Codex calls, and check the reported Claude costs.
-- [x] **`cost_source` on spans:** `reported`, `computed` or `unknown`.
 - [ ] **Billing mode on spans:** `api` or `subscription`. For subscription calls, record the list-price cost and the quota share used.
-- [x] **Cache writes as a token count** of their own (today `tokens.input` includes them).
 - [ ] **Other costs:** paid tool APIs, CI minutes when known, and my time at a rate I set. Cost per outcome adds them all.
 - [ ] **Spend limits:** daily and monthly, per project and in total. An inbox item at 80%; new runs wait at 100%.
-- [x] **Unusual runs:** flag a run that costs more than the 90th percentile of its class.
 - [ ] **Monthly reconcile** of the ledger with the provider's usage reports.
 - [ ] **Cost on the pages:** the cost per span in the trace page, and spend by provider, model, step and billing mode in the Weekly page.
 
@@ -263,7 +212,6 @@ The design and the paid-run numbers are in [docs/vision/models-and-costs.md](doc
 
 ### Count savings
 
-- [x] **Experiments:** record each change with a date, the change and the task classes it affects.
 - [ ] **Savings per class:** (median cost of the 20 runs before − cost after) × runs. A saving counts only if the first-pass rate, the review findings and the revert rate hold. Otherwise roll the change back.
 - [ ] **Savings on the Weekly page:** savings by change, and the cost per outcome over time.
 
@@ -281,7 +229,6 @@ The design and the paid-run numbers are in [docs/vision/models-and-costs.md](doc
 
 ## Vision step 10: outcomes and upstream
 
-- [x] **Outcome records:** merged, reverted and incident records that join spans on `task_id` and `pr`.
 - [ ] **Cost per outcome:** count cost per shipped outcome, not per PR. Add the attention metric (my minutes per shipped outcome).
 - [ ] **Product metric link:** record if a feature moved its product metric.
 - [ ] **Upstream proposals:** read the backlog, incidents and review findings, then draft specs for me to accept or reject.
@@ -289,29 +236,21 @@ The design and the paid-run numbers are in [docs/vision/models-and-costs.md](doc
 ## Safety
 
 - [ ] **Coder sandbox, next steps:** deny reads of secrets (`~/.ssh`, `~/.npmrc`, `~/.aws`, `~/.config/gh`, keychains) using `filesystem.denyRead` / `credentials`.
-- [x] **Per-profile sandbox settings:** extra allowed hosts (other registries, `git fetch`) and write paths, declared in the repo profile rather than hard-coded in `sandboxFor`. Applies to the Claude coder only; the Codex CLI has no per-domain network setting.
-- [x] **Generated-files check:** let a profile add its own generated paths, such as `dist/` for repos that don't commit build output.
 - [ ] Optionally sandbox the verification commands too. They currently run as your shell user.
 
 ## Workflow
 
-- [x] **LLM-generated task name:** the classifier should also return a short task name, stored on the task record and shown in the CLI and web app instead of the first line of the prompt or the UUID.
 - [ ] **`factory task cleanup`:** remove worktrees and branches of tasks that are pr-opened, rejected or failed.
 - [ ] **Rebase or refresh a task branch** when `main` moves on, so a PR doesn't start with conflicts (see bb64645e).
 - [ ] **Resume a model step after a restart:** steps return a session id now; keep sessions (`persistSession`) and pass `resume` when a run continues.
-- [x] **Resume after a usage limit:** a usage-limit failure says to run the task again after the reset, and `run` continues at the reviewer when verification already passed.
-- [x] **Cost guardrail:** `limits.task_budget_usd` in the profile (default $15) stops the ladder before the next model call; each call also gets its step's `budget_usd`.
 
 ## Web app
 
 - [ ] **Chat-style task view:** show the task as a conversation (prompt, coder and reviewer turns, revise notes, approval) with a toggleable sidebar listing all task events.
 - [ ] **Use the new components across the app:** the affect-ui free components (`packages/affect-ui`) and shadcn/ui, following [docs/frontend-component-patterns.md](docs/frontend-component-patterns.md), instead of hand-rolled markup.
-- [x] **Render the approval gate's diff** with a proper code view (affect-ui `CodeBlock` / Tool Call Card patterns) instead of plain text.
-- [x] Show the task's cost and model attempts as a small breakdown.
 - [ ] **Better ticket UI:** improve how the app shows tickets.
 - [ ] **Loading states:** when I open a page such as PR Reviews or tickets, the page changes at once and shows a loading state until its data arrives.
 - [ ] Replace the remaining placeholder cards with real views.
-- [x] Tests for `layer-stack.tsx` once bb64645e lands (the reviewer's nit).
 
 ## Other
 

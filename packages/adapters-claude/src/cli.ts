@@ -38,8 +38,7 @@ export const claudeCli: AgentCli = {
     // Load no settings: not the user's skills, plugins, hooks or MCP servers (claude.ai connectors
     // included), and not the repository's .claude/settings.json, which is the pull request's own and
     // so untrusted (its hooks would run code at session start). The review skill is in the system
-    // prompt. Measured on change-elections with the project source then loaded: 111 tools / 46
-    // skills / 45 MCP servers became 25 / 0 / 0, and each model call carried ~10k fewer input tokens.
+    // prompt.
     // The empty value is what the SDK sends for `settingSources: []`.
     '--setting-sources=',
     // The OS sandbox, as inline settings: the SDK passes its `sandbox` option the same way.

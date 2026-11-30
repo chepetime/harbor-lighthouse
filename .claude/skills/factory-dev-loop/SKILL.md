@@ -45,6 +45,7 @@ Each step names the command. Do not rebuild these by hand.
 - `pnpm -s factory paths`: data root, logs, review and task folders, ports.
 - `pnpm -s factory issue show --project <p> --key <KEY>`: a ticket with its events.
 - `pnpm -s factory review diagnose --project <p> --number <n>`: each review turn's exit, permission mode, CLI version, refused calls and cost.
+- `pnpm -s factory review usage --project <p> --number <n>`: what each review turn loaded (tools, MCP servers, skills), its first-call prompt size, token totals and largest tool results. Use it to compare prompt or tool changes before and after.
 - `pnpm -s factory spans --type tool|model|review [--project <p>]`: the newest spans.
 
 ## Limits

@@ -25,7 +25,6 @@ export type FlakeEvidence =
 export interface FlakeHistory {
   /** Names of checks that passed on the head SHA that is failing now. */
   passed_on_head: readonly string[];
-  /** The project's known-flaky check names. */
   flaky_checks: readonly string[];
   /** True when the head only merges the base into a head whose checks were green. */
   base_merge_on_green: boolean;

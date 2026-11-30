@@ -1,4 +1,4 @@
-// Phase 0 baseline: runs each provider entry point for real, saves sanitized protocol fixtures and
+// Provider baseline: runs each provider entry point for real, saves sanitized protocol fixtures and
 // records lifecycle evidence (resume, cancel during a shell tool, descendant cleanup).
 //
 //   node scripts/capture-provider-fixtures.ts [claude-sdk|claude-cli|codex|codex-app-server ...]
@@ -314,7 +314,7 @@ async function codex() {
 }
 
 /**
- * Codex app-server (phase 2), through the runner. Raw stdout lines are teed for fixtures; account
+ * Codex app-server, through the runner. Raw stdout lines are teed for fixtures; account
  * and remote-control notices are left out, and the user agent is redacted.
  */
 async function codexAppServer() {

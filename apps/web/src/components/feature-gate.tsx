@@ -37,7 +37,6 @@ export function FeatureGate({
   id: string;
   action: FeatureGateAction;
   label: string;
-  /** The ticket of a ticket command. */
   ticket?: string;
   /** Shows a required text field with this label: the answer to the agent's question. */
   answer?: string;

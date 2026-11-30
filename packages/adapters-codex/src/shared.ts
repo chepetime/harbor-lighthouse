@@ -81,7 +81,7 @@ export function mcpArgs(mcp: McpEndpoint | undefined): string[] {
   ];
 }
 
-/** Why a stopped Codex call cannot be called clean (docs/runtime-baseline.md, finding 1). */
+/** Why a stopped Codex call cannot be called clean. */
 export const CODEX_STOP_CLEANUP: CallCleanup = {
   status: 'uncertain',
   reason: 'codex was stopped, and a stopped codex exec can leave its shell command running',
@@ -90,7 +90,7 @@ export const CODEX_STOP_CLEANUP: CallCleanup = {
 export class CodexRunError extends Error {
   readonly costUsd = null;
   readonly kind: ModelFailure;
-  /** Set when the call was stopped early; see ADR 0005. */
+  /** Set when the call was stopped early. */
   readonly cleanup: CallCleanup | undefined;
   constructor(message: string, kind: ModelFailure = modelFailureKind(message), cleanup?: CallCleanup) {
     super(message);

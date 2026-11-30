@@ -18,7 +18,6 @@ export interface StaleLockOptions {
 }
 
 export interface StaleLockReport {
-  /** Locks that were removed. */
   removed: string[];
   /** The task's own locks that were left alone, with the reason. */
   kept: { path: string; reason: 'newer than the backend start' | 'a git process is running' | string }[];

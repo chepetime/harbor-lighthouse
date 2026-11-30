@@ -38,7 +38,7 @@ export const RunRecord = z.object({
   finished_at: z.string().optional(),
   error: z.string().optional(),
   dismissed: z.boolean().optional(),
-  /** How the run ended, apart from `state` (ADR 0005). Absent in older records: see runOutcome. */
+  /** How the run ended, apart from `state`. Absent in older records: see runOutcome. */
   outcome: ExecutionOutcome.optional(),
   /** Whether the run's processes are known to be gone. Absent: not recorded. */
   cleanup: CleanupRecord.optional(),
@@ -49,7 +49,7 @@ export const RunRecord = z.object({
   after_interrupted: z.boolean().optional(),
   /** The provider sessions the run's model calls used, as references. */
   provider_sessions: z.array(ProviderSessionRef).optional(),
-  /** What the run's model calls were given: one entry per distinct configuration (Phase 4). */
+  /** What the run's model calls were given: one entry per distinct configuration. */
   manifests: z.array(CallManifest).optional(),
   /**
    * The generation of the backend that owns this record (docs/adr/0005). Every run.json write

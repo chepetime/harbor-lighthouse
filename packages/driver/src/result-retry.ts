@@ -1,4 +1,4 @@
-// One retry of a model call that ended with no result (ADR 0107). The driver decides, not the
+// One retry of a model call that ended with no result. The driver decides, not the
 // adapter: only the driver knows the saved session, the budget left and the attempts so far, and a
 // retry here leaves a record on the attempt and in the task's events.
 import type { ModelResult, ModelRun, ModelRunner, TaskRecord } from '@factory/core';

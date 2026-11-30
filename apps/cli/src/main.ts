@@ -21,7 +21,7 @@ import { composeDriver as createDriver } from '@factory/compose';
 import { saveTaskReceipt, verifyTaskReceipt } from '@factory/evidence';
 import { serveHealth } from './serve.ts';
 import { doctor } from './doctor.ts';
-import { issueList, issueShow, paths, reviewDiagnose, spans } from './inspect.ts';
+import { issueList, issueShow, paths, reviewDiagnose, reviewUsage, spans } from './inspect.ts';
 
 export const HELP = `Usage: factory [options] <command>
 
@@ -54,6 +54,7 @@ Inspect (read-only)
   issue show --project <p> --key <KEY>            One ticket with its events and runs (JSON, from the backend)
   issue list --project <p>                        The project's tickets (JSON, from the backend)
   review diagnose --project <p> --number <n>      What each review turn did: exit, permission mode, refused calls
+  review usage --project <p> --number <n>         What each review turn loaded and spent: tokens, first-call prompt, largest tool results
   spans --type <tool|model|review|…> [--project <p>] [--limit N]   Newest spans of one type (JSON)
 
 Individual steps
@@ -68,6 +69,11 @@ Options
 
 Data root: $FACTORY_ROOT, or ~/.local/share/factory.
 `;
+
+/** `review <sub>` commands that read one review's files from the data root. */
+const REVIEW_READERS = { diagnose: reviewDiagnose, usage: reviewUsage };
+const reviewReader = (sub: string | undefined) =>
+  sub && Object.hasOwn(REVIEW_READERS, sub) ? REVIEW_READERS[sub as keyof typeof REVIEW_READERS] : undefined;
 
 const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
@@ -307,10 +313,11 @@ export async function main(argv: string[]): Promise<number> {
         if (sub === 'list') return (out(await issueList(project())), 0);
         break;
       case 'review':
-        if (sub === 'diagnose') {
+        const read = reviewReader(sub);
+        if (read) {
           const number = Number(required(v.number, 'number'));
           if (!Number.isInteger(number) || number < 1) throw new UsageError('--number must be a PR number');
-          return (out(await reviewDiagnose(root, project(), number)), 0);
+          return (out(await read(root, project(), number)), 0);
         }
         break;
       case 'spans': {

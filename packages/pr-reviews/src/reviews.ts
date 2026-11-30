@@ -10,7 +10,7 @@ import type { PrReviewStore } from './pr-review-records.ts';
 //   <root>/<project>/reviews/<N>/run.json        PR, session and user turns
 //   <root>/<project>/reviews/<N>/turn-<K>.jsonl  stream-json output of turn K (+ turn-<K>.exit)
 //
-// A Claude turn runs in this process on the Agent SDK (ADR 0005, phase 3): the backend owns its
+// A Claude turn runs in this process on the Agent SDK: the backend owns its
 // abort and result, and writes the same log and exit files. A turn whose owner is not this
 // backend instance and has no exit file was interrupted. FACTORY_REVIEW_TRANSPORT=cli, and other
 // providers, still run turns as detached CLI processes with a PID.

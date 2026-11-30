@@ -338,7 +338,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** The rail's two groups: the work the factory does, then what it is built from. */
 /** The rail: the whole installation, not one project. */
 function railItems(pathname: string) {
   return [

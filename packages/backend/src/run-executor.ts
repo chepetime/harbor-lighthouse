@@ -205,7 +205,7 @@ export class RunExecutor {
     const activity = new RunActivity();
     this.activities.set(record.id, activity);
     let evidence: Evidence | undefined;
-    // Cleanup evidence and session references from the run's model calls (ADR 0005).
+    // Cleanup evidence and session references from the run's model calls.
     const calls: CallCleanup[] = [];
     let sessions: ProviderSessionRef[] = [];
     // The generation the stored record must carry for this backend's writes to land.

@@ -5,7 +5,7 @@ Short, ordered steps for the changes agents make most. Each lists the files in t
 ## Add a backend RPC
 
 1. `packages/backend-client/src/rpcs.ts`: add `Name: ['RequestMessage', 'ResponseMessage']` with a doc comment that says what `json` carries. Most RPCs use `SettingsUpdate` → `Snapshot` (a JSON envelope).
-2. `pnpm rpc:generate`: writes the `service Factory` block of `factory.proto` and `src/descriptor.json`. `Methods` in `protocol.ts` derives from `RPCS`, so there is nothing to add there.
+2. `pnpm rpc:generate`: writes the `service Factory` block of `factory.proto` and `packages/backend-client/src/descriptor.json`. `Methods` in `protocol.ts` derives from `RPCS`, so there is nothing to add there.
 3. `packages/backend/src/service.ts`: a method that parses its input with zod and returns plain data.
 4. `packages/backend/src/server.ts`: one handler, `Name: async (request) => ({ json: JSON.stringify(await service.name(...)) })`.
 5. Web: a function in the matching `apps/web/src/lib/*.ts` that calls `backendCall('Name', …)` and parses with a core schema. When core has no schema for the response, add it in core, next to the type, with a type check that keeps both equal (see `packages/core/src/metrics-schema.ts`).
@@ -13,9 +13,9 @@ Short, ordered steps for the changes agents make most. Each lists the files in t
 
 ## Add a page to the rail
 
-1. `apps/web/src/app/<route>/page.tsx`: a server component with `export const dynamic = 'force-dynamic'` and `metadata`. Use the parts in `components/system-page.tsx` (header, stats, table, empty and error states).
-2. `apps/web/src/components/app-shell.tsx`, `railGroups`: add `{ label, href, icon, active }` to Functions or System.
-3. `apps/web/test/sidebar-navigation.test.tsx`: the group order test lists every item.
+1. `apps/web/src/app/<route>/page.tsx`: a server component with `export const dynamic = 'force-dynamic'` and `metadata`. Use the parts in `apps/web/src/components/system-page.tsx` (header, stats, table, empty and error states).
+2. `apps/web/src/components/app-shell.tsx`, `railItems`: add `{ label, href, icon, active }`. The rail holds only installation-wide pages; a page about one project belongs in the project sidebar.
+3. `apps/web/test/sidebar-navigation.test.tsx`: the rail test lists every rail item.
 
 ## Where data lives
 

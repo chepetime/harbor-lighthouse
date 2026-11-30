@@ -88,7 +88,7 @@ export interface ModelRunner {
 }
 
 /**
- * The cleanup evidence a model call error carries when the call stopped early (ADR 0005). Errors
+ * The cleanup evidence a model call error carries when the call stopped early. Errors
  * without it reported nothing uncertain.
  */
 export function errorCleanup(error: unknown): CallCleanup | undefined {

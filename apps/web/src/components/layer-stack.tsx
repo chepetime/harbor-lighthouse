@@ -25,7 +25,6 @@ export type LayerIcon = 'bolt' | 'database' | 'plug' | 'spark' | 'pulse';
 export type LayerStackProps = {
   /** Up to five entries, top layer first */
   items?: LayerStackItem[];
-  /** Entry to start on */
   defaultIndex?: number;
   /** Time per entry while it plays on its own, in ms */
   interval?: number;

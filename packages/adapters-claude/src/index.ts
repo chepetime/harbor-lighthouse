@@ -276,8 +276,8 @@ export class ClaudeAgentRunner implements ModelRunner {
       // No allowedTools: pre-approved tools would bypass canUseTool and the step's guard.
       // Do not load the user's or the target repository's Claude settings, hooks or plugins.
       settingSources: [],
-      // settingSources: [] still lists built-in skills and slash commands (runtime baseline,
-      // finding 2); a workflow step gets only what its prompt gives it.
+      // settingSources: [] still lists built-in skills and slash commands; a workflow step gets
+      // only what its prompt gives it.
       skills: [],
       extraArgs: { 'disable-slash-commands': null },
       // Only the MCP servers below. The signed-in account's claude.ai connectors load even with

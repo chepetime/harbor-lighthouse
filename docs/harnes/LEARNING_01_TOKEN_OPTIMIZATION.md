@@ -37,3 +37,7 @@ Use a table with one row per session: `task, arm, revision, model, success, inpu
 ## Current result and next decision
 
 Implemented deterministic command pointers, task-specific reference files and a size/pointer measurement command. Session input/output savings and CI wall-clock/cache improvements remain unmeasured until paired agent runs and hosted CI runs occur. Keep a guide only if it reduces rediscovery without hiding required checks; promote common command discoveries after repeated confirmation. Concise final reports should state outcome, checks and unresolved limits rather than replaying the tool transcript.
+
+## Measured: review turns without loaded settings
+
+On change-elections, with the project source loaded, a detached review turn offered 111 tools, 46 skills and 45 MCP servers. With `--setting-sources=`, `--strict-mcp-config` and `--disable-slash-commands` (`packages/adapters-claude/src/cli.ts`) it offered 25, 0 and 0, and each model call carried about 10k fewer input tokens. Compare later runs with `pnpm -s factory review usage`.

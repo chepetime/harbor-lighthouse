@@ -1,4 +1,4 @@
-// One execution vocabulary for every adapter (ADR 0005). State says where an attempt is; outcome
+// One execution vocabulary for every adapter. State says where an attempt is; outcome
 // says how it ended; cleanup says whether its processes are known to be gone. They are separate,
 // so a slow cleanup never relabels a finished result, and a known result never hides leftovers.
 import { z } from 'zod';

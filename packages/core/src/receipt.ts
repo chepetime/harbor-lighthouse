@@ -18,7 +18,7 @@ export const ReceiptClaim = z.object({
 });
 export type ReceiptClaim = z.infer<typeof ReceiptClaim>;
 
-/** What one model call was given (Phase 4 configuration manifest). No secret values. */
+/** What one model call was given (its configuration manifest). No secret values. */
 export const CallManifest = z.object({
   step: z.string().max(100).optional(),
   provider: z.string().max(40),
