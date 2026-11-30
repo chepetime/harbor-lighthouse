@@ -1,7 +1,7 @@
 # Terminal workflow
 
 1. Confirm `pwd` and `git status --short` in the assigned worktree.
-2. Locate files with `rg --files <package>`; search the relevant symbol with `rg -n <symbol> <package>`. Read the matching range before expanding scope. The root `.ignore` hides the lockfile, generated RPC descriptor, recorded test streams, size baselines and dated planning snapshots from `rg`; add `--no-ignore-dot` when one of them is the subject.
+2. Locate files with `rg --files <package>`; search the relevant symbol with `rg -n <symbol> <package>`. Read the matching range before expanding scope. The root `.ignore` hides the lockfile, generated RPC descriptor, recorded test streams, size baselines and dated planning snapshots from `rg`; add `--no-ignore-dot` when one of them is the subject. For Claude Code, a Read hook (`scripts/hooks/guard-large-reads.mjs`) refuses whole-file reads of those files and of any file over 500 lines or 64 KB; pass offset and limit, or set `FACTORY_ALLOW_LARGE_READS=1`. Send broad searches to the `explore-haiku` agent, which returns `file:line` conclusions.
 3. Run the smallest check that exercises the changed behavior. A pure package test runs as `node --test packages/<package>/test/<name>.test.ts`; web uses Vitest, described in [browser checks](BROWSER.md). Rules about the repository itself (links, hooks, factory commits) run as `node --test tests/repo`.
 4. Use [changed CI checks](../agents/ci.md) for cross-package changes. `pnpm check` is the full fallback when scope cannot be established.
 
