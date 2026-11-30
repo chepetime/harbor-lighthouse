@@ -8,6 +8,7 @@ The tasks that remain to fulfill the [product vision](VISION.md), grouped by pha
 - [ ] **Codex cancel leaves the shell tool running** (baseline finding 1): stop the descendants or record cleanup as uncertain. Phase 2 interrupt, phase 4 cleanup record. *The app-server runner stops them and reports `clean` (verified); the default `codex exec` runner still reports `uncertain`.*
 - [ ] **Codex loads `~/.agents/skills`** despite `--ignore-user-config` (finding 3).
 - [ ] **Flaky cost assertion** in `packages/backend/test/features.test.ts:238`: once in about six full runs, the feature cost is 1.9 instead of 1.7, which suggests a step ran twice. It did not happen when the file ran alone.
+- [ ] **Update dependencies from a fresh lockfile:** the Claude Agent SDK is at 0.3.323 (`packages/adapters-claude/package.json`, `TESTED_RUNTIMES` in `packages/core/src/agents.ts`). Run the update on current `main`, then capture new provider fixtures with `scripts/capture-provider-fixtures.ts` before raising the `TESTED_RUNTIMES` pin. An older attempt on a branch (SDK 0.3.331/0.3.332) went stale against `main` and was dropped.
 
 ## Phase 2: Codex app-server prototype
 
