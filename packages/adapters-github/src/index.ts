@@ -7,6 +7,17 @@ export async function ghAvailable(): Promise<boolean> {
   return (await run('gh', ['auth', 'status'])).code === 0;
 }
 
+export async function readIssueBody(url: string): Promise<string | undefined> {
+  const match = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/([1-9][0-9]*)\/?(?:[?#].*)?$/i.exec(url);
+  if (!match) return undefined;
+  const result = await run('gh', ['issue', 'view', match[2]!, '--repo', match[1]!, '--json', 'body'], {
+    timeoutMs: 10_000,
+  });
+  if (result.code !== 0) throw new GitHubError('Could not read the linked GitHub issue.');
+  const { body } = JSON.parse(result.stdout) as { body: string };
+  return body;
+}
+
 export interface BranchPullRequest {
   url: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED';

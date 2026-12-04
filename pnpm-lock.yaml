@@ -484,6 +484,9 @@ importers:
       '@factory/adapters-fs':
         specifier: workspace:*
         version: link:../adapters-fs
+      '@factory/adapters-github':
+        specifier: workspace:*
+        version: link:../adapters-github
       '@factory/core':
         specifier: workspace:*
         version: link:../core
