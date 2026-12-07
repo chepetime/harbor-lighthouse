@@ -17,3 +17,6 @@ apps/web/test-results/
 
 # Generated codebase map (Floorplan); its page security breaks if reformatted.
 floorplan/
+
+# Archeture writes the architecture blocks, outline, and generated graph.
+.archeture/
