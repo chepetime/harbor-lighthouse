@@ -188,7 +188,7 @@ test('setup links harbor into the bin directory and is safe to rerun', async () 
   const run = () =>
     spawnSync(process.execPath, [script, '--no-install', '--no-doctor', '--no-hooks'], {
       encoding: 'utf8',
-      env: { ...process.env, FACTORY_BIN_DIR: binDir },
+      env: { ...process.env, FACTORY_BIN_DIR: binDir, FACTORY_ROOT: join(base, 'data') },
     });
   for (const r of [run(), run()]) {
     assert.equal(r.status, 0, r.stderr);

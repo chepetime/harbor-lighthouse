@@ -132,7 +132,8 @@ function checkCommit(top, sha, results) {
     mkdirSync(worktrees, { recursive: true });
     git(top, 'worktree', 'add', '--detach', dir, sha);
     const stdio = ['ignore', out, out];
-    const childEnv = { ...env, MAIN_CHECK_SHA: sha, MAIN_CHECK_BASE: base };
+    // Verbose: the failed step is read back from this log's `==> ` lines.
+    const childEnv = { ...env, MAIN_CHECK_SHA: sha, MAIN_CHECK_BASE: base, HARBOR_VERBOSE: '1' };
     let status = 0;
     if (process.env.FACTORY_MAIN_CHECK_NO_INSTALL !== '1') {
       const install = spawnSync('pnpm', ['install', '--frozen-lockfile', '--offline'], {

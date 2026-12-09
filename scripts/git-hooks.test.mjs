@@ -134,9 +134,11 @@ test('setup sets core.hooksPath and a second run is safe', () => {
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'bin'));
   copyFileSync(join(scripts, 'setup.mjs'), join(dir, 'scripts', 'setup.mjs'));
+  cpSync(join(scripts, 'lib'), join(dir, 'scripts', 'lib'), { recursive: true });
   cpSync(join(scripts, 'git-hooks'), join(dir, 'scripts', 'git-hooks'), { recursive: true });
   writeFileSync(join(dir, 'bin', 'factory'), '#!/bin/sh\n');
-  const env = { ...cleanEnv, FACTORY_BIN_DIR: join(mkdtempSync(join(tmpdir(), 'factory-bin-')), 'bin') };
+  const scratch = mkdtempSync(join(tmpdir(), 'factory-bin-'));
+  const env = { ...cleanEnv, FACTORY_BIN_DIR: join(scratch, 'bin'), FACTORY_ROOT: join(scratch, 'data') };
   const setup = () =>
     spawnSync(process.execPath, [join(dir, 'scripts', 'setup.mjs'), '--no-install', '--no-doctor'], {
       cwd: dir,
