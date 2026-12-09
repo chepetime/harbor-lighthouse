@@ -73,7 +73,18 @@ These sections follow the earlier build order. They wait until after phase 4 unl
 
 ## Now
 
-- [ ] **First paid run on a real project:** take one change-elections feature end to end (the profile is approved). Do not mirror to Jira or open a PR until the run is checked.
+In this order. Items marked *(see …)* are described in full in that section.
+
+1. - [ ] **Setup guide against a live backend:** start the stack and walk `/welcome` end to end: agents, add a project, approve its profile, land on the board. It has passed unit tests and Storybook only. Renew the Claude sign-in first (`claude auth login`).
+2. - [ ] **First paid run on a real project:** take one change-elections feature end to end (the profile is approved). Do not mirror to Jira or open a PR until the run is checked.
+3. - [ ] **Update dependencies from a fresh lockfile** and capture the provider fixtures again: the installed Claude CLI (2.1.339) and Codex (0.174.0) are newer than the tested versions. *(see Phase 0)*
+4. - [ ] **Codex cancel leaves the shell tool running:** a stopped task can keep changing its worktree. *(see Phase 0)*
+5. - [ ] **Codex isolation:** user skills and MCP servers still load in Codex turns. *(see Phase 0, finding 3, and Phase 2, app-server isolation)*
+6. - [ ] **Flaky cost assertion** in `packages/backend/test/features.test.ts`. Each flake is now recorded in `logs/script-failures.jsonl`. *(see Phase 0)*
+7. - [ ] **Coder sandbox: deny reads of secrets.** Review turns already have this sandbox; the coder does not. *(see Safety)*
+8. - [ ] **Fence the driver's `task.json` writes** with the ownership generation, as `run.json` writes already are, so an old backend cannot overwrite a task after a restart. *(see Phase 4, restart reconciliation)*
+9. - [ ] **One scheduler** with shared limits across tasks, chats, reviews and children. *(see Phase 4)*
+10. - [ ] **Quick savings,** sized with the numbers from item 2: Opus for the spec only, one cached planning session, QA from evidence. *(see Vision step 7, Quick savings)*
 
 ## Vision steps 1–4: finish what is open
 
