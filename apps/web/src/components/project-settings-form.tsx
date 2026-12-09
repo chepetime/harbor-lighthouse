@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, useTransition, type ReactNode } from 'react';
-import { detectProjectSettings, saveProjectSettings } from '@/app/actions';
+import { detectProjectSettings, removeProject, saveProjectSettings } from '@/app/actions';
+import { useConfirm } from '@/components/confirm-dialog';
 import { SettingsDialogTitle, useSettingsDialog } from '@/components/settings-dialog';
 import { Button } from '@factory/ui/components/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@factory/ui/components/tabs';
@@ -142,6 +143,8 @@ export function ProjectSettingsForm({
   const [notice, setNotice] = useState<{ kind: 'error' | 'status'; text: string }>();
   const [saving, startSave] = useTransition();
   const [detecting, startDetect] = useTransition();
+  const [removing, startRemove] = useTransition();
+  const [confirm, confirmDialog] = useConfirm();
   const set = (patch: Partial<TaskManager>) => setTm((t) => ({ ...t, ...patch }));
 
   const values = {
@@ -204,6 +207,28 @@ export function ProjectSettingsForm({
         setSaved(submitted);
         router.refresh();
       }
+    });
+  };
+
+  const remove = async () => {
+    const yes = await confirm({
+      title: `Remove ${project}?`,
+      body: (
+        <>
+          The factory forgets this project and deletes its tasks, runs, board, settings, profile and reviews.
+          The repository at <span className="font-mono text-xs break-all">{repo}</span> stays as it is. This
+          cannot be undone.
+        </>
+      ),
+      confirm: 'Remove project',
+      tone: 'destructive',
+    });
+    if (!yes) return;
+    setNotice(undefined);
+    startRemove(async () => {
+      // On success the action redirects home, so only a refusal comes back.
+      const result = await removeProject(project);
+      if (result?.error) setNotice({ kind: 'error', text: result.error });
     });
   };
 
@@ -374,6 +399,27 @@ export function ProjectSettingsForm({
                       className="h-9 w-14 cursor-pointer rounded-md border bg-background p-1"
                     />
                   </div>
+                )}
+              </Row>
+            </Group>
+            <Group title="Danger zone">
+              <Row
+                label="Remove project"
+                hint="Deletes its tasks, runs, board, settings, profile and reviews from the factory. The repository is not touched."
+              >
+                {(id, hint) => (
+                  <Button
+                    id={id}
+                    type="button"
+                    variant="destructive"
+                    aria-describedby={hint}
+                    disabled={removing}
+                    onClick={remove}
+                    className="sm:ml-auto sm:flex"
+                  >
+                    {removing && <LoaderCircle className="animate-spin" aria-hidden />}
+                    Remove project
+                  </Button>
                 )}
               </Row>
             </Group>
@@ -554,6 +600,7 @@ export function ProjectSettingsForm({
           {saving ? 'Saving…' : 'Save settings'}
         </Button>
       </footer>
+      {confirmDialog}
     </Tabs>
   );
 }

@@ -255,6 +255,10 @@
                   "requestType": "ProjectRegistration",
                   "responseType": "Snapshot"
                 },
+                "RemoveProject": {
+                  "requestType": "Target",
+                  "responseType": "Text"
+                },
                 "ListPullRequests": {
                   "requestType": "PullRequestQuery",
                   "responseType": "Snapshot"

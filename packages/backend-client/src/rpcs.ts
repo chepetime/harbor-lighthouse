@@ -11,6 +11,8 @@ export const RPCS = {
   SaveAssignment: ['Assignment', 'Text'],
   ListProjects: ['Empty', 'Snapshot'],
   AddProject: ['ProjectRegistration', 'Snapshot'],
+  /** Target.project; deletes the factory's records for it, never the repository. */
+  RemoveProject: ['Target', 'Text'],
   ListPullRequests: ['PullRequestQuery', 'Snapshot'],
   StartReviews: ['ReviewStart', 'Snapshot'],
   GetReview: ['ReviewTarget', 'Snapshot'],

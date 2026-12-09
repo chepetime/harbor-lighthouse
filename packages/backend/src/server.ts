@@ -186,6 +186,10 @@ export async function startBackend(options: ServerOptions) {
         json: JSON.stringify(await service.settings.detect(request)),
       }),
       AddProject: async (request) => ({ json: JSON.stringify(await service.addProject(request)) }),
+      RemoveProject: async (request) => {
+        await service.removeProject(request);
+        return { text: 'Removed' };
+      },
       GetMemory: async (request) => ({
         json: JSON.stringify(await service.memory.snapshot(ProjectName.parse(request.project))),
       }),

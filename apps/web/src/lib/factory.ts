@@ -88,6 +88,14 @@ export async function addProjectRequest(name: string, repo: string): Promise<Res
     return { ok: false, error: backendError(error) };
   }
 }
+export async function removeProjectRequest(project: string): Promise<Result<void>> {
+  try {
+    await backendCall('RemoveProject', { project, id: '' });
+    return { ok: true, value: undefined };
+  } catch (error) {
+    return { ok: false, error: backendError(error) };
+  }
+}
 export function listTasks(project: string): Promise<Result<TaskRecord[]>> {
   return readJson('ListTasks', { project }, z.array(TaskRecord));
 }

@@ -11,6 +11,7 @@ import {
   executeTask,
   isProjectName,
   isTaskId,
+  removeProjectRequest,
   startTask,
   tendPullRequestsNow,
 } from '@/lib/factory';
@@ -99,6 +100,17 @@ export async function addProject(_prev: ActionState, form: FormData): Promise<Ac
   const added = await registerProject(form);
   if ('error' in added) return added;
   redirect(`/projects/${added.name}/tasks/new`);
+}
+
+/** Unregisters the project and deletes the factory's records for it; the repository stays. */
+export async function removeProject(project: string): Promise<ActionState> {
+  if (!isProjectName(project)) return { error: 'Invalid project.' };
+  const removed = await removeProjectRequest(project);
+  if (!removed.ok) return { error: removed.error };
+  const jar = await cookies();
+  if (jar.get('factory.lastProject')?.value === project) jar.delete('factory.lastProject');
+  revalidatePath('/', 'layout');
+  redirect('/');
 }
 
 /** Adds a project from the first-run guide, which goes on to review the profile drafted for it. */

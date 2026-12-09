@@ -285,6 +285,12 @@ export class ProjectStore {
     return project;
   }
 
+  /** Deletes the project's record and everything the factory keeps under `<root>/<name>/`. */
+  async remove(name: string): Promise<void> {
+    await this.read(name);
+    await rm(join(this.root, name), { recursive: true, force: true });
+  }
+
   async list(): Promise<Project[]> {
     let entries;
     try {

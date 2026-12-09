@@ -48,6 +48,7 @@ service Factory {
   rpc SaveAssignment(Assignment) returns (Text);
   rpc ListProjects(Empty) returns (Snapshot);
   rpc AddProject(ProjectRegistration) returns (Snapshot);
+  rpc RemoveProject(Target) returns (Text);
   rpc ListPullRequests(PullRequestQuery) returns (Snapshot);
   rpc StartReviews(ReviewStart) returns (Snapshot);
   rpc GetReview(ReviewTarget) returns (Snapshot);

@@ -45,7 +45,7 @@ import { FeatureService } from './features.ts';
 import { gatedRunner, reviewRefusal } from './model-gate.ts';
 import { emergencyStopFor, type EmergencyStop } from './emergency-stop.ts';
 import { IssueService } from './issues.ts';
-import { approveProfile, ensureProfileDraft, profileStatus } from './profile-draft.ts';
+import { profileStatus } from './profile-draft.ts';
 import { removeWorktree } from '@factory/adapters-git';
 import { TendingService, ghTending } from './tending.ts';
 import { storageFor, type DataStorage } from '@factory/adapters-data';
@@ -69,6 +69,7 @@ import { performCommand, RunExecutor } from './run-executor.ts';
 import * as recovery from './service-recovery.ts';
 import * as inbox from './service-inbox.ts';
 import * as stats from './service-stats.ts';
+import * as projects from './service-projects.ts';
 
 /** A moved BackendService method's parameters after the service itself. */
 type Rest<F> = F extends (s: BackendService, ...rest: infer R) => unknown ? R : never;
@@ -137,17 +138,6 @@ export class BackendService {
   /** Whether this backend has a run queued or working for the task. */
   isScheduled(project: string, id: string): boolean {
     return this.dispatcher.scheduledFor(`${project}/${id}`);
-  }
-  /** Why a run cannot start in this project now, in words a person can act on; undefined when it can. */
-  async runBlocker(project: string): Promise<string | undefined> {
-    const status = await profileStatus(this.root, project);
-    if (status.state === 'missing')
-      return 'There is no repo profile. Open Project settings, Setup check, and draft one.';
-    if (status.state === 'draft')
-      return 'The repo profile is not approved. Open Project settings, Setup check, and approve it.';
-    if (status.state === 'invalid')
-      return `The repo profile is invalid: ${status.error}. Fix it in ${status.path}.`;
-    return undefined;
   }
   /** One span ledger for every run, model call, tool call, child, review, feature step and gate. */
   readonly traces: TraceLog;
@@ -525,26 +515,6 @@ export class BackendService {
       },
     });
   }
-  /** Projects with their display name, icon and picked accent from settings. */
-  async projectSummaries() {
-    const projects = await this.projects.list();
-    return Promise.all(
-      projects.map(async (p) => {
-        const s = await this.settings.get(p.name).catch(() => undefined);
-        return { ...p, display_name: s?.display_name, icon: s?.icon, accent: s?.accent || undefined };
-      }),
-    );
-  }
-  /** Registers a repository. The store checks that the path is an existing absolute directory. */
-  async addProject(raw: unknown) {
-    const { name, repo } = z
-      .object({ name: ProjectName, repo: z.string().trim().min(1).max(4096) })
-      .parse(raw);
-    if (!this.dispatcher.accepting) throw new Conflict('Backend is shutting down');
-    const project = await this.projects.add(name, repo);
-    // Every run needs an approved profile, so a new project starts with a draft to review.
-    return { ...project, profile: await ensureProfileDraft(this.root, name, project.repo) };
-  }
   /**
    * Deletes a run: its worktree and branch, then its records. The task lock is held throughout, so a
    * run or command in progress makes this fail. Traces and cost history in telemetry stay.
@@ -563,33 +533,31 @@ export class BackendService {
       });
     });
   }
+  runBlocker(...args: Rest<typeof projects.runBlocker>) {
+    return projects.runBlocker(this, ...args);
+  }
+  projectSummaries() {
+    return projects.projectSummaries(this);
+  }
+  addProject(...args: Rest<typeof projects.addProject>) {
+    return projects.addProject(this, ...args);
+  }
+  removeProject(...args: Rest<typeof projects.removeProject>) {
+    return projects.removeProject(this, ...args);
+  }
+  profileStatus(...args: Rest<typeof projects.profileStatus>) {
+    return projects.profileStatus(this, ...args);
+  }
+  draftProfile(...args: Rest<typeof projects.draftProfile>) {
+    return projects.draftProfile(this, ...args);
+  }
+  approveProfile(...args: Rest<typeof projects.approveProfile>) {
+    return projects.approveProfile(this, ...args);
+  }
   agentStats(...args: Rest<typeof stats.agentStats>) {
     return stats.agentStats(this, ...args);
   }
 
-  async profileStatus(raw: unknown) {
-    const { project } = z.object({ project: ProjectName }).parse(raw);
-    await this.projects.read(project);
-    return profileStatus(this.root, project);
-  }
-  /** Drafts the project's profile if it has none, then returns its status. */
-  async draftProfile(raw: unknown) {
-    const { project } = z.object({ project: ProjectName }).parse(raw);
-    const { repo } = await this.projects.read(project);
-    const draft = await ensureProfileDraft(this.root, project, repo);
-    if (draft.status === 'failed') throw new Conflict(`Could not draft the profile: ${draft.error}`);
-    return profileStatus(this.root, project);
-  }
-  /** Approves a valid draft with today's local date. */
-  async approveProfile(raw: unknown) {
-    const { project } = z.object({ project: ProjectName }).parse(raw);
-    await this.projects.read(project);
-    return approveProfile(this.root, project, new Date().toLocaleDateString('en-CA')).catch(
-      (error: unknown) => {
-        throw new Conflict(error instanceof Error ? error.message : String(error));
-      },
-    );
-  }
   async submit(raw: unknown): Promise<string> {
     const { project, prompt, jiraKey, agent, stackOn } = z
       .object({

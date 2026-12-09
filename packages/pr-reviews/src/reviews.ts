@@ -18,8 +18,7 @@ import type { PrReviewStore } from './pr-review-records.ts';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import {
   ProjectName,
@@ -33,8 +32,6 @@ import {
   contextStatus,
   digestSession,
   missingCapabilities,
-  agentEnvironment,
-  envNames,
   newSpanId,
   newTraceId,
   spanTokens,
@@ -93,27 +90,17 @@ import {
   permissionModeOf,
 } from './review-turn-log.ts';
 import type { ReviewDetail, ReviewFindingRow, ReviewRow, ReviewStatus } from './review-types.ts';
+import {
+  REVIEW_DELEGATE_BUDGET_USD,
+  REVIEW_STALL_MS,
+  REVIEW_TURN_BUDGET_USD,
+  SKILL_DIR,
+  agentEnv,
+} from './review-config.ts';
 
 export { reviewWorktree } from './review-files.ts';
 export { AUTOMATED_TURN_DENY, missingReportReason, permissionModeOf } from './review-turn-log.ts';
 export type * from './review-types.ts';
-
-export const SKILL_DIR = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-  'definitions',
-  'skills',
-  'senior-pr-review',
-);
-/** A review turn with no new output for this long is stopped. Claude Code's Bash tool stops a
- * command after 10 minutes at most, so a working agent always writes output well within this. */
-export const REVIEW_STALL_MS = Number(process.env.FACTORY_REVIEW_STALL_MS ?? 30 * 60_000);
-/** Most one review turn may spend. */
-export const REVIEW_TURN_BUDGET_USD = Number(process.env.FACTORY_REVIEW_BUDGET_USD ?? 25);
-/** Most the child tasks of one review turn may spend together. */
-export const REVIEW_DELEGATE_BUDGET_USD = Number(process.env.FACTORY_REVIEW_DELEGATE_BUDGET_USD ?? 10);
 /** One review turn, as the provider CLI receives it. */
 export type AgentTurn = HeadlessTurn;
 export interface ReviewDeps {
@@ -147,15 +134,6 @@ export const defaultReviewDeps: ReviewDeps = {
   ...(process.env.FACTORY_REVIEW_SCREEN === 'off' ? {} : { screen: defaultScreen() }),
   ...(process.env.FACTORY_REVIEW_TRANSPORT === 'cli' ? {} : { claudeTurn: runClaudeTurn }),
 };
-
-/**
- * The agent allowlist (packages/core/src/agent-env.ts), not the backend's environment. It also
- * keeps out CLAUDECODE and CLAUDE_CODE_*, so the agent does not think it is nested in the session
- * that started the backend.
- */
-function agentEnv(provider: AgentCli['id']): NodeJS.ProcessEnv {
-  return agentEnvironment(provider, process.env, envNames(process.env.FACTORY_AGENT_ENV_ALLOW));
-}
 
 /** The review model, for its context limit. */
 const REVIEW_MODEL = 'claude-opus-5-5';
@@ -1049,5 +1027,22 @@ export class ReviewService {
       await removeWorktree(repo, tree.path, tree.branch);
       await rm(this.dir(project, number), { recursive: true, force: true });
     });
+  }
+
+  /** The project's reviewed branches, and a PR whose review prepares or runs, for removing the project. */
+  async projectReviews(project: string): Promise<{ branches: string[]; busy?: number }> {
+    const preparing = [...this.preparing].find((key) => key.startsWith(`${project}#`));
+    if (preparing) return { branches: [], busy: Number(preparing.split('#')[1]) };
+    const branches: string[] = [];
+    for (const name of await readdir(join(this.root, project, 'reviews')).catch(() => [] as string[])) {
+      const record = /^\d+$/.test(name)
+        ? await this.readRun(project, Number(name)).catch(() => undefined)
+        : undefined;
+      if (!record) continue;
+      if ((await this.status(project, record, false)).state === 'running')
+        return { branches, busy: record.number };
+      branches.push(record.branch);
+    }
+    return { branches };
   }
 }
