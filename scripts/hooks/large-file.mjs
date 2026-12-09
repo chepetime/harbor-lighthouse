@@ -2,8 +2,8 @@
 // because the full text of a read rides along in every later model call of the session.
 import { readFileSync, statSync } from 'node:fs';
 
-export const MAX_LINES = 500;
-export const MAX_BYTES = 64 * 1024;
+export const MAX_LINES = 300;
+export const MAX_BYTES = 24 * 1024;
 const GENERATED = [
   /(^|\/)pnpm-lock\.yaml$/,
   /(^|\/)packages\/backend-client\/src\/descriptor\.json$/,

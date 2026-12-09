@@ -12,8 +12,8 @@ const small = join(dir, 'small.ts');
 const long = join(dir, 'long.ts');
 const wide = join(dir, 'wide.json');
 writeFileSync(small, 'export const a = 1;\n');
-writeFileSync(long, 'x\n'.repeat(501));
-writeFileSync(wide, 'x'.repeat(70 * 1024));
+writeFileSync(long, 'x\n'.repeat(301));
+writeFileSync(wide, 'x'.repeat(30 * 1024));
 
 function run(toolInput: Record<string, unknown>, env: Record<string, string> = {}) {
   const { FACTORY_ALLOW_LARGE_READS: _, ...base } = process.env;
@@ -28,14 +28,14 @@ test('a whole read of a small file passes', () => {
   assert.equal(run({ file_path: small }).status, 0);
 });
 
-test('a whole read over 500 lines is refused with a bounded-read hint', () => {
+test('a whole read over 300 lines is refused with a bounded-read hint', () => {
   const result = run({ file_path: long });
   assert.equal(result.status, 2);
-  assert.match(result.stderr, /501 lines/);
+  assert.match(result.stderr, /301 lines/);
   assert.match(result.stderr, /offset and limit/);
 });
 
-test('a whole read over 64 KB is refused', () => {
+test('a whole read over 24 KB is refused', () => {
   assert.equal(run({ file_path: wide }).status, 2);
 });
 
