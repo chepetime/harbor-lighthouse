@@ -23,7 +23,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@factory/ui/components
 import { Input } from '@factory/ui/components/input';
 import { Label } from '@factory/ui/components/label';
 import { Textarea } from '@factory/ui/components/textarea';
-import { TASK_MANAGER_LABELS, defaultPrefix, issueKey, projectAccent } from '@factory/core';
+import {
+  TASK_MANAGER_LABELS,
+  defaultPrefix,
+  issueKey,
+  projectAccent,
+  switchTaskManagerKind,
+} from '@factory/core';
 import type { ProjectSettings, SettingsProposal } from '@/lib/settings';
 import { cn } from '@factory/ui/lib/utils';
 
@@ -441,7 +447,9 @@ export function ProjectSettingsForm({
                   <select
                     id={id}
                     value={tm.kind}
-                    onChange={(e) => set({ kind: e.target.value as TaskManager['kind'] })}
+                    onChange={(e) =>
+                      setTm((t) => switchTaskManagerKind(t, e.target.value as TaskManager['kind']))
+                    }
                     className="h-8 w-full cursor-pointer rounded-lg border border-input bg-transparent px-2 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
                   >
                     {KINDS.map((k) => (
