@@ -31,6 +31,7 @@ import {
   detectProjectSettingsRun,
   approveProfileRun,
   draftProfileRun,
+  projectSettings,
   saveProjectSettingsRun,
   type SettingsProposal,
 } from '@/lib/settings';
@@ -380,6 +381,52 @@ export async function detectProjectSettings(
   if (profile.ok) revalidatePath(`/projects/${project}/settings`);
   const drafted = profile.ok && profile.value.state === 'draft';
   return detected.ok ? { proposal: detected.value, drafted } : { error: detected.error, drafted };
+}
+
+/** What filling a project's settings from its repository found and kept. */
+export interface FilledSettings {
+  display_name?: string;
+  icon?: string;
+  task_manager: SettingsProposal['task_manager'];
+  summary: string;
+  /** False when a task manager was already set: the agent's proposal did not replace it. */
+  task_manager_saved: boolean;
+}
+
+/**
+ * Asks an agent to explore the repository, then saves what it found into settings left unset.
+ * A display name, icon or task manager the person already chose stays.
+ */
+export async function fillProjectSettings(
+  project: string,
+): Promise<{ error?: string; filled?: FilledSettings }> {
+  if (!isProjectName(project)) return { error: 'Invalid project.' };
+  const [detected, current] = await Promise.all([
+    detectProjectSettingsRun(project),
+    projectSettings(project),
+  ]);
+  if (!detected.ok) return { error: detected.error };
+  if (!current.ok) return { error: current.error };
+  const p = detected.value;
+  const keep = current.value.task_manager.kind !== 'none';
+  const merged = {
+    ...current.value,
+    display_name: current.value.display_name || p.display_name,
+    icon: current.value.icon || p.icon,
+    task_manager: keep ? current.value.task_manager : p.task_manager,
+  };
+  const saved = await saveProjectSettingsRun(project, merged);
+  if (!saved.ok) return { error: saved.error };
+  revalidatePath('/', 'layout');
+  return {
+    filled: {
+      display_name: saved.value.display_name,
+      icon: saved.value.icon,
+      task_manager: saved.value.task_manager,
+      summary: p.summary,
+      task_manager_saved: !keep,
+    },
+  };
 }
 
 /** Drafts the repo profile from the repository when it is missing. */

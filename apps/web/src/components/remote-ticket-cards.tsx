@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import type { RemoteLink, RemoteTicket } from '@factory/core';
 import { Button } from '@factory/ui/components/button';
+import { Checkbox } from '@factory/ui/components/checkbox';
 import { Input } from '@factory/ui/components/input';
 import { cn } from '@factory/ui/lib/utils';
 import { LocalTime } from '@/components/local-time';
@@ -177,7 +178,10 @@ export function TicketCards({
   );
 }
 
-/** Select the open tickets shown, and make tasks of the selected ones. */
+/**
+ * Select all or none of the shown tickets without a task, and make tasks of the selected ones.
+ * The selection keeps tickets a filter hides, so the count can exceed what is shown.
+ */
 function SelectionBar({
   open,
   selected,
@@ -192,23 +196,44 @@ function SelectionBar({
   onPromote: (tickets: RemoteTicket[]) => void;
 }) {
   if (!open.length && !selected.length) return null;
+  const keys = new Set(selected.map((t) => t.key));
+  const shownSelected = open.filter((t) => keys.has(t.key)).length;
+  const all = open.length > 0 && shownSelected === open.length;
+  // Select all adds the shown tickets to the selection; select none drops only those.
+  const selectAll = () => onSelect([...new Set([...keys, ...open.map((t) => t.key)])]);
+  const shownKeys = new Set(open.map((t) => t.key));
+  const selectNone = () => onSelect([...keys].filter((k) => !shownKeys.has(k)));
   return (
-    <div role="group" aria-label="Selected tickets" className="flex items-center gap-2 text-xs">
-      {selected.length ? (
+    <div role="group" aria-label="Selected tickets" className="flex flex-wrap items-center gap-2 text-xs">
+      {open.length > 0 && (
+        <label className="flex items-center gap-2 pointer-coarse:min-h-11">
+          <Checkbox
+            checked={all}
+            indeterminate={shownSelected > 0 && !all}
+            disabled={busy}
+            onCheckedChange={() => (all ? selectNone() : selectAll())}
+            aria-label={all ? 'Select none of the shown tickets' : 'Select all shown tickets without a task'}
+          />
+          <span className="font-medium tabular-nums">
+            {selected.length ? `${selected.length} selected` : `Select all ${open.length}`}
+          </span>
+        </label>
+      )}
+      {open.length > 0 && !all && selected.length > 0 && (
+        <Button size="sm" variant="ghost" disabled={busy} onClick={selectAll}>
+          Select all {open.length}
+        </Button>
+      )}
+      {selected.length > 0 && (
         <>
-          <span className="font-medium tabular-nums">{selected.length} selected</span>
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSelect([])}>
+            Select none
+          </Button>
           <Button size="sm" disabled={busy} onClick={() => onPromote(selected)}>
             <ListPlus aria-hidden />
             {busy ? 'Creating…' : `Create ${selected.length === 1 ? 'task' : `${selected.length} tasks`}`}
           </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onSelect([])}>
-            Clear
-          </Button>
         </>
-      ) : (
-        <Button size="sm" variant="ghost" onClick={() => onSelect(open.map((t) => t.key))}>
-          Select the {open.length} shown without a task
-        </Button>
       )}
     </div>
   );
@@ -241,13 +266,7 @@ function TicketCard({
     >
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         {onToggle && !task && (
-          <input
-            type="checkbox"
-            checked={!!selected}
-            onChange={onToggle}
-            aria-label={`Select ${t.key}`}
-            className="size-4 accent-primary"
-          />
+          <Checkbox checked={!!selected} onCheckedChange={onToggle} aria-label={`Select ${t.key}`} />
         )}
         <span className="font-mono font-medium text-foreground/80">{t.key}</span>
         {t.type && <span>{t.type}</span>}

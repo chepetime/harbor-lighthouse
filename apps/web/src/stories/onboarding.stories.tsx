@@ -69,6 +69,15 @@ const meta = {
       addProject: fn(async () => ({})),
       draftProfile: fn(async () => ({ message: 'Drafted the profile. Review it, then approve it.' })),
       approveProfile: fn(async () => ({ message: 'Approved the profile.' })),
+      fillProjectSettings: fn(async () => ({
+        filled: {
+          display_name: 'Demo App',
+          icon: '🗳️',
+          task_manager: { kind: 'github' as const, cli: 'gh', project_key: 'acme/demo' },
+          summary: 'The README and AGENTS.md use gh for GitHub Issues in acme/demo.',
+          task_manager_saved: true,
+        },
+      })),
     },
     navigation: { refresh: fn(), push: fn() },
   },
@@ -131,6 +140,19 @@ export const ReviewProfile: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Approve and open the board' }));
     await expect(args.actions.approveProfile).toHaveBeenCalledWith('demo');
     await expect(args.navigation.push).toHaveBeenCalledWith('/projects/demo/tasks');
+  },
+};
+
+/** Filling ticket settings is a button the person presses: it calls a model, so it never runs alone. */
+export const FillSettings: Story = {
+  args: { ...ReviewProfile.args },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(args.actions.fillProjectSettings).not.toHaveBeenCalled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Fill from repository' }));
+    await expect(args.actions.fillProjectSettings).toHaveBeenCalledWith('demo');
+    await expect(await canvas.findByText(/Tickets from GitHub Issues/)).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Fill again' })).toBeVisible();
   },
 };
 

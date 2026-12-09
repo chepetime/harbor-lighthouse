@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { backendCall } from '@factory/backend-client';
-import { addProjectFromGuide } from '@/app/actions';
+import { ProjectSettings } from '@factory/core';
+import { addProjectFromGuide, fillProjectSettings } from '@/app/actions';
 import { OnboardingView, type OnboardingViewProps } from '@/components/onboarding-view';
 import { onboardingStep, readyProviders } from '@/lib/onboarding';
 import type { UserEnvironment } from '@/lib/user-settings';
@@ -55,6 +56,7 @@ function render(props: Partial<OnboardingViewProps>) {
     addProject: vi.fn(),
     draftProfile: vi.fn(),
     approveProfile: vi.fn(),
+    fillProjectSettings: vi.fn(),
   };
   const html = renderToStaticMarkup(
     <OnboardingView
@@ -98,7 +100,87 @@ describe('addProjectFromGuide', () => {
   });
 });
 
+describe('fillProjectSettings', () => {
+  const proposal = {
+    display_name: 'Demo App',
+    icon: '🗳️',
+    task_manager: { kind: 'github', cli: 'gh', project_key: 'acme/demo', list_tickets: 'gh issue list' },
+    summary: 'Uses GitHub Issues through gh.',
+    evidence: ['AGENTS.md'],
+  };
+  function answer(current: object) {
+    rpc.mockImplementation(async (method, request) => {
+      if (method === 'DetectProjectSettings') return { json: JSON.stringify(proposal) };
+      if (method === 'GetProjectSettings') return { json: JSON.stringify(current) };
+      if (method === 'SaveProjectSettings') return { json: (request as { json: string }).json };
+      throw new Error(method);
+    });
+  }
+  const saved = () =>
+    JSON.parse((rpc.mock.calls.find(([m]) => m === 'SaveProjectSettings')![1] as { json: string }).json);
+
+  it('saves what the agent found into a new project and reports it', async () => {
+    answer({});
+    const result = await fillProjectSettings('demo');
+    expect(saved()).toMatchObject({
+      display_name: 'Demo App',
+      icon: '🗳️',
+      task_manager: { kind: 'github', project_key: 'acme/demo' },
+    });
+    expect(result.filled).toMatchObject({
+      task_manager_saved: true,
+      summary: 'Uses GitHub Issues through gh.',
+    });
+  });
+  it('keeps a name, icon and task manager the person already chose', async () => {
+    answer({
+      display_name: 'Mine',
+      tending: { enabled: true },
+      task_manager: { kind: 'jira', project_key: 'VOTE' },
+    });
+    const result = await fillProjectSettings('demo');
+    expect(saved()).toMatchObject({
+      display_name: 'Mine',
+      icon: '🗳️',
+      tending: { enabled: true },
+      task_manager: { kind: 'jira', project_key: 'VOTE' },
+    });
+    expect(result.filled?.task_manager_saved).toBe(false);
+  });
+  it('saves nothing when exploring fails', async () => {
+    rpc.mockImplementation(async (method: string) => {
+      if (method === 'DetectProjectSettings')
+        throw new Error('Exploring the repository failed: spawn claude ENOENT');
+      return { json: '{}' };
+    });
+    expect((await fillProjectSettings('demo')).error).toMatch(/spawn claude ENOENT/);
+    expect(rpc.mock.calls.some(([m]) => m === 'SaveProjectSettings')).toBe(false);
+  });
+});
+
 describe('OnboardingView', () => {
+  it('offers to fill ticket settings at a stated cost, and shows a task manager already set', () => {
+    const profile = { state: 'missing' as const, path: '/p' };
+    const fresh = render({
+      step: 'profile',
+      environment: env({ claude: ready }),
+      project: { name: 'demo', profile },
+    });
+    expect(fresh.html).toContain('Fill from repository');
+    expect(fresh.html).toContain('costs up to $2');
+    expect(fresh.actions.fillProjectSettings).not.toHaveBeenCalled();
+    const set = render({
+      step: 'profile',
+      environment: env({ claude: ready }),
+      project: {
+        name: 'demo',
+        profile,
+        settings: ProjectSettings.parse({ task_manager: { kind: 'github', project_key: 'acme/demo' } }),
+      },
+    });
+    expect(set.html).toContain('Tickets from GitHub Issues');
+    expect(set.html).toContain('Fill again');
+  });
   it('lists every agent with its checks and fix command, and never runs the paid test by itself', () => {
     const { html, actions } = render({ environment: env({ claude: signedOut }) });
     for (const name of ['Claude Code', 'Codex', 'Pi']) expect(html).toContain(name);

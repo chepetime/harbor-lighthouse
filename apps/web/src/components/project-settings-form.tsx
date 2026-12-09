@@ -23,18 +23,15 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@factory/ui/components
 import { Input } from '@factory/ui/components/input';
 import { Label } from '@factory/ui/components/label';
 import { Textarea } from '@factory/ui/components/textarea';
-import { defaultPrefix, issueKey, projectAccent } from '@factory/core';
+import { TASK_MANAGER_LABELS, defaultPrefix, issueKey, projectAccent } from '@factory/core';
 import type { ProjectSettings, SettingsProposal } from '@/lib/settings';
 import { cn } from '@factory/ui/lib/utils';
 
 type TaskManager = ProjectSettings['task_manager'];
-const KINDS: { value: TaskManager['kind']; label: string }[] = [
-  { value: 'none', label: 'None' },
-  { value: 'jira', label: 'Jira' },
-  { value: 'github', label: 'GitHub Issues' },
-  { value: 'linear', label: 'Linear' },
-  { value: 'other', label: 'Other' },
-];
+const KINDS = Object.entries(TASK_MANAGER_LABELS).map(([value, label]) => ({
+  value: value as TaskManager['kind'],
+  label,
+}));
 
 type SectionId = 'general' | 'setup' | 'tasks' | 'tending' | 'reviews';
 // `group` starts a new block in the section list.
