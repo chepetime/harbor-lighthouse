@@ -91,10 +91,10 @@ export function reporter(script, { env = process.env, quiet = isQuiet({ env }) }
     get logPath() {
       return logPath;
     },
-    /** Progress: printed when verbose, only logged when quiet. */
+    /** Progress: printed to stderr when verbose, only logged when quiet; stdout carries only results. */
     info(message) {
       write(message);
-      if (!quiet) console.log(message);
+      if (!quiet) console.error(message);
     },
     /** Something a person or agent must act on, even when the script succeeds. */
     warn(message) {
@@ -112,7 +112,7 @@ export function reporter(script, { env = process.env, quiet = isQuiet({ env }) }
      */
     run(label, command, args, { cwd, env: childEnv, allowFailure = false } = {}) {
       write(`==> ${label}`);
-      if (!quiet) console.log(`==> ${label}`);
+      if (!quiet) console.error(`==> ${label}`);
       let status;
       let output = '';
       if (quiet) {
@@ -124,7 +124,7 @@ export function reporter(script, { env = process.env, quiet = isQuiet({ env }) }
         }
         if (status !== 0) output = readFileSync(log(), 'utf8').split(`==> ${label}\n`).at(-1) ?? '';
       } else {
-        const r = spawnSync(command, args, { cwd, env: childEnv, stdio: 'inherit' });
+        const r = spawnSync(command, args, { cwd, env: childEnv, stdio: ['inherit', 2, 2] });
         status = r.error ? 127 : r.status;
       }
       if (status !== 0 && !allowFailure) throw new StepFailed(label, status, output);

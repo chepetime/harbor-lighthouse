@@ -25,13 +25,13 @@ test('tail keeps the last lines and cuts long ones', () => {
 });
 
 /** Runs a script body through main() in a child process, as an agent would (no TTY, quiet). */
-function runScript(body) {
+function runScript(body, env = {}) {
   const root = mkdtempSync(join(tmpdir(), 'script-run-'));
   const file = join(root, 'script.mjs');
   writeFileSync(file, `import { main } from '${lib}';\nawait main('demo', async (r) => {\n${body}\n});\n`);
   const result = spawnSync(process.execPath, [file], {
     encoding: 'utf8',
-    env: { ...process.env, FACTORY_ROOT: root, HARBOR_QUIET: '1', HARBOR_VERBOSE: '' },
+    env: { ...process.env, FACTORY_ROOT: root, HARBOR_QUIET: '1', HARBOR_VERBOSE: '', ...env },
   });
   return { ...result, root };
 }
@@ -46,6 +46,19 @@ test('quiet success prints only the result line and keeps step output in the log
   assert.equal(r.stderr, '');
   const [log] = readdirSync(join(r.root, 'logs', 'scripts'));
   assert.match(readFileSync(join(r.root, 'logs', 'scripts', log), 'utf8'), /noise 99/);
+});
+
+test('verbose progress and step output go to stderr so stdout stays the result', () => {
+  const r = runScript(
+    `
+    r.info('progress');
+    r.run('noisy', process.execPath, ['-e', 'console.log("noise")']);
+    r.result('done');`,
+    { HARBOR_VERBOSE: '1' },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'done\n');
+  assert.match(r.stderr, /progress\n==> noisy\nnoise\n/);
 });
 
 test('a failed step prints its tail and log path and is recorded', () => {
