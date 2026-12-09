@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { Suspense } from 'react';
+import { addProject } from '@/app/actions';
 import { AddProjectForm } from '@/components/add-project-form';
 import { Board } from '@/components/board';
 import { buildBoard, type BoardInput } from '@/lib/board';
@@ -43,7 +44,7 @@ export default async function BoardPage() {
       <div className="mx-auto w-full max-w-xl px-6 pt-[16vh]">
         <h1 className="text-2xl font-semibold">No projects yet</h1>
         <p className="mt-2 mb-6 text-muted-foreground">Add a local repository to start.</p>
-        <AddProjectForm />
+        <AddProjectForm action={addProject} />
       </div>
     );
   const names = projects.value.map((p) => p.name);

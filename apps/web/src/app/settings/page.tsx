@@ -1,4 +1,6 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { buttonVariants } from '@factory/ui/components/button';
 import { SystemStatus } from '@/components/system-status';
 import { dataRoot } from '@/lib/factory';
 
@@ -20,6 +22,18 @@ export default function SettingsPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
 
       <SystemStatus />
+
+      <section aria-labelledby="setup-guide" className="rounded-2xl border bg-card p-5 shadow-xs">
+        <h2 id="setup-guide" className="text-base font-semibold">
+          Setup guide
+        </h2>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">
+          Check the coding agents on this machine, add a project and approve its commands.
+        </p>
+        <Link href="/welcome" className={buttonVariants({ variant: 'outline' })}>
+          Open the setup guide
+        </Link>
+      </section>
 
       <section aria-labelledby="workspace" className="rounded-2xl border bg-card p-5 shadow-xs">
         <h2 id="workspace" className="mb-3 text-base font-semibold">

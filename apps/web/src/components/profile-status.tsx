@@ -5,13 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { approveProfile, draftProfile, type ActionState } from '@/app/actions';
 import { useConfirm } from '@/components/confirm-dialog';
+import { ProfileSummary } from '@/components/profile-summary';
 import { LatticeLoader } from '@factory/ui/components/lattice-loader';
 import { Button } from '@factory/ui/components/button';
 import type { ProfileStatus } from '@/lib/settings';
 import { cn } from '@factory/ui/lib/utils';
 
 export type ProfileState = ProfileStatus;
-type Summary = Extract<ProfileStatus, { state: 'draft' }>['summary'];
 
 const LOOK = {
   missing: { icon: CircleDashed, tone: 'text-muted-foreground', label: 'No repo profile' },
@@ -19,26 +19,6 @@ const LOOK = {
   approved: { icon: CircleCheck, tone: 'text-green-700 dark:text-green-400', label: 'Approved' },
   invalid: { icon: CircleAlert, tone: 'text-destructive', label: 'Profile invalid' },
 } as const;
-
-function SummaryList({ summary }: { summary: Summary }) {
-  const rows: [string, string][] = [
-    ['Base branch', summary.base_branch],
-    ...(summary.setup ? ([['Setup', summary.setup]] as [string, string][]) : []),
-    ['Test', summary.test],
-    ['Full check', summary.full_check],
-    ['Forbidden paths', summary.forbidden_paths.join(', ') || 'None'],
-  ];
-  return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="font-mono text-xs leading-5 break-words">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 export function ProfileStatusRow({ project, status }: { project: string; status: ProfileState }) {
   const router = useRouter();
@@ -58,7 +38,7 @@ export function ProfileStatusRow({ project, status }: { project: string; status:
       body: (
         <span className="flex flex-col gap-3">
           <span>Every run uses these values. To change one, edit the file first.</span>
-          <SummaryList summary={status.summary} />
+          <ProfileSummary summary={status.summary} />
         </span>
       ),
       confirm: 'Approve',
@@ -115,7 +95,7 @@ export function ProfileStatusRow({ project, status }: { project: string; status:
               ? status.error
               : 'Runs use this profile. Edit the file to change it.'}
       </p>
-      {status.state === 'draft' && <SummaryList summary={status.summary} />}
+      {status.state === 'draft' && <ProfileSummary summary={status.summary} />}
       {status.state !== 'missing' && (
         <p className="truncate font-mono text-xs text-muted-foreground" title={status.path}>
           {status.path}

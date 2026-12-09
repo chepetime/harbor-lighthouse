@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { addProject } from '@/app/actions';
 import { AddProjectForm } from '@/components/add-project-form';
 import { listProjects } from '@/lib/factory';
 
@@ -16,7 +17,7 @@ export default async function ProjectsPage() {
         <h2 id="add-project" className="mb-4 text-base font-semibold">
           Add a project
         </h2>
-        <AddProjectForm />
+        <AddProjectForm action={addProject} />
         <p className="mt-4 text-xs text-muted-foreground">
           Before you run tasks, draft and approve its profile:{' '}
           <code className="font-mono">harbor profile init --project &lt;name&gt;</code>.
