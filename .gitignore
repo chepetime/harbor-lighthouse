@@ -22,3 +22,6 @@ test-results/
 # Local Docker data-service credentials (generated with mode 0600).
 .harbor-data.env
 .factory-data.env
+
+# Local API request captures: full prompts with account details.
+request-logger-logs/

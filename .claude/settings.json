@@ -9,16 +9,16 @@
       "Bash(git show:*)",
       "Bash(git branch:*)",
       "Bash(git worktree list:*)",
-      "Bash(pnpm factory paths)",
-      "Bash(pnpm factory issue show:*)",
-      "Bash(pnpm factory issue list:*)",
-      "Bash(pnpm factory review diagnose:*)",
-      "Bash(pnpm factory spans:*)",
-      "Bash(pnpm -s factory paths)",
-      "Bash(pnpm -s factory issue show:*)",
-      "Bash(pnpm -s factory issue list:*)",
-      "Bash(pnpm -s factory review diagnose:*)",
-      "Bash(pnpm -s factory spans:*)",
+      "Bash(pnpm harbor paths)",
+      "Bash(pnpm harbor issue show:*)",
+      "Bash(pnpm harbor issue list:*)",
+      "Bash(pnpm harbor review diagnose:*)",
+      "Bash(pnpm harbor spans:*)",
+      "Bash(pnpm -s harbor paths)",
+      "Bash(pnpm -s harbor issue show:*)",
+      "Bash(pnpm -s harbor issue list:*)",
+      "Bash(pnpm -s harbor review diagnose:*)",
+      "Bash(pnpm -s harbor spans:*)",
       "Bash(pnpm restart --dry-run)",
       "Bash(pnpm shot:*)",
       "Bash(node scripts/shot.mjs:*)",
@@ -52,6 +52,16 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/guard-large-reads.mjs",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/scripts/hooks/guard-large-output.mjs",
             "timeout": 5
           }
         ]

@@ -9,6 +9,7 @@ Use pnpm and Node 26+. Work in an isolated checkout; anchor commands to its abso
 - Browser review: `pnpm storybook` for components; use [browser checks](docs/harnes/BROWSER.md) for flows.
 - Comments: say what the code cannot, never history or plan tags; [comment rule](docs/harnes/COMMENTS.md).
 - Terminal work: scope `rg` to the owning package, then run its focused check; [commands and output](docs/harnes/TERMINAL.md).
+- Context is the budget: one session per task, `rg -l`/`-c` before full matches, Edit over rewriting a file; hooks refuse unbounded reads.
 - CI or changed checks: [selection and caching](docs/agents/ci.md).
 - Architecture or terminology: [code map](docs/harnes/CODE_MAP.md), then only the linked domain document.
 - Common changes (add an RPC, add a rail page, where data lives): [recipes](docs/harnes/RECIPES.md).
