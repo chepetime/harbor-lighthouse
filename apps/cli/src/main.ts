@@ -1,4 +1,4 @@
-// `factory` command line: composes the filesystem, git, GitHub and Claude adapters with the driver.
+// `harbor` command line: composes the filesystem, git, GitHub and Claude adapters with the driver.
 import '../../../scripts/load-env.ts';
 import { resolve, join } from 'node:path';
 import { access } from 'node:fs/promises';
@@ -23,7 +23,7 @@ import { serveHealth } from './serve.ts';
 import { doctor } from './doctor.ts';
 import { issueList, issueShow, paths, reviewDiagnose, reviewUsage, spans } from './inspect.ts';
 
-export const HELP = `Usage: factory [options] <command>
+export const HELP = `Usage: harbor [options] <command>
 
 Turn a task for a registered repository into a reviewed pull request. Nothing is pushed
 and no pull request is opened until a human approves the reviewed commit.
@@ -157,13 +157,13 @@ function gateText(gate: Awaited<ReturnType<Driver['gate']>>): string {
   if (task.pr) lines.push(`Pull request: ${task.pr.url}`);
   else if (blockers.length) lines.push(`Not ready for approval: ${blockers.join('; ')}`);
   else if (task.stage === 'approved')
-    lines.push(`Approved. Next: factory task open-pr --project ${task.project} --id ${task.id}`);
+    lines.push(`Approved. Next: harbor task open-pr --project ${task.project} --id ${task.id}`);
   else
     lines.push(
-      'Next, after reading `factory task diff`:',
-      `  approve:  factory task approve --project ${task.project} --id ${task.id} --head ${headSha.slice(0, 12)}`,
-      `  revise:   factory task revise --project ${task.project} --id ${task.id} --note "<what to change>"`,
-      `  reject:   factory task reject --project ${task.project} --id ${task.id} --note "<why>"`,
+      'Next, after reading `harbor task diff`:',
+      `  approve:  harbor task approve --project ${task.project} --id ${task.id} --head ${headSha.slice(0, 12)}`,
+      `  revise:   harbor task revise --project ${task.project} --id ${task.id} --note "<what to change>"`,
+      `  reject:   harbor task reject --project ${task.project} --id ${task.id} --note "<why>"`,
     );
   return lines.join('\n');
 }
@@ -194,8 +194,7 @@ export async function main(argv: string[]): Promise<number> {
         const prompt = [sub, ...rest].filter((p) => p !== undefined).join(' ');
         const name = project();
         const repo = v.repo ?? (await projects.read(name).catch(() => undefined))?.repo;
-        if (!repo)
-          throw new UsageError('missing --repo (or register the project with `factory project add`)');
+        if (!repo) throw new UsageError('missing --repo (or register the project with `harbor project add`)');
         const task = await tasks.create(
           name,
           repo,
@@ -214,8 +213,8 @@ export async function main(argv: string[]): Promise<number> {
           const draft = await ensureProfileDraft(root, created.name, created.repo);
           process.stderr.write(
             draft.status === 'failed'
-              ? `Could not draft the profile: ${draft.error}. Run \`factory profile init --project ${created.name}\` to retry.\n`
-              : `Profile ${draft.status === 'drafted' ? 'drafted' : 'already exists'}: ${draft.path}\nReview it, set approved_at, then run \`factory profile check --project ${created.name}\`.\n`,
+              ? `Could not draft the profile: ${draft.error}. Run \`harbor profile init --project ${created.name}\` to retry.\n`
+              : `Profile ${draft.status === 'drafted' ? 'drafted' : 'already exists'}: ${draft.path}\nReview it, set approved_at, then run \`harbor profile check --project ${created.name}\`.\n`,
           );
           return 0;
         }
@@ -235,7 +234,7 @@ export async function main(argv: string[]): Promise<number> {
           if (draft.status === 'failed') throw new Error(draft.error);
           out(draft.path);
           process.stderr.write(
-            `${draft.status === 'exists' ? 'Profile already exists (project add drafts it); it was not changed. ' : ''}Review the draft, set approved_at, then run \`factory profile check --project ${name}\`.\n`,
+            `${draft.status === 'exists' ? 'Profile already exists (project add drafts it); it was not changed. ' : ''}Review the draft, set approved_at, then run \`harbor profile check --project ${name}\`.\n`,
           );
           return 0;
         }
@@ -359,7 +358,7 @@ export async function main(argv: string[]): Promise<number> {
   } catch (error) {
     const message = (error as Error).message;
     process.stderr.write(`error: ${message}\n`);
-    if (error instanceof UsageError) process.stderr.write('Run `factory --help` for usage.\n');
+    if (error instanceof UsageError) process.stderr.write('Run `harbor --help` for usage.\n');
     return error instanceof UsageError ? 2 : 1;
   }
 }
@@ -515,7 +514,7 @@ async function taskCommand(
         }
         process.stderr.write(`Task is not ready (${decision.action}). Blockers:\n`);
         for (const b of task.verdict!.blockers) process.stderr.write(`  [${b.kind}] ${b.question}\n`);
-        process.stderr.write('Submit a clearer task with `factory intake`.\n');
+        process.stderr.write('Submit a clearer task with `harbor intake`.\n');
         out(task.stage);
         return 3;
       }
@@ -539,7 +538,7 @@ async function taskCommand(
         acceptBlocking: Boolean(v['accept-blocking']),
       });
       out(`Approved: ${task.approval!.head_sha}`);
-      process.stderr.write(`Next: factory task open-pr --project ${task.project} --id ${task.id}\n`);
+      process.stderr.write(`Next: harbor task open-pr --project ${task.project} --id ${task.id}\n`);
       return 0;
     }
     case 'reject':

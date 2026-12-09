@@ -19,7 +19,7 @@ export default async function ProjectsPage() {
         <AddProjectForm />
         <p className="mt-4 text-xs text-muted-foreground">
           Before you run tasks, draft and approve its profile:{' '}
-          <code className="font-mono">factory profile init --project &lt;name&gt;</code>.
+          <code className="font-mono">harbor profile init --project &lt;name&gt;</code>.
         </p>
       </section>
 

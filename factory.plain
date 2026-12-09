@@ -34,7 +34,7 @@ description: CLI-driven software factory.
 
 ***implementation reqs***
 
-- :Implementation: uses pnpm workspaces, Node.js 26 or later, ESM and strict TypeScript limited to erasable syntax, run directly by Node without a build step. `bin/factory` is the executable.
+- :Implementation: uses pnpm workspaces, Node.js 26 or later, ESM and strict TypeScript limited to erasable syntax, run directly by Node without a build step. `bin/harbor` is the executable; `bin/factory` is an alias with the former name.
 
 - The domain core is pure and has no I/O; the driver coordinates adapters through interfaces and uses plain async functions with typed error classes (see docs/adr/0002-hand-written-v1.md; Effect is deferred).
 
@@ -54,10 +54,10 @@ description: CLI-driven software factory.
 ***functional specs***
 
 # cli-help
-Running `factory --help` prints `Usage: factory [options]` and exits with status 0.
+Running `harbor --help` prints `Usage: harbor [options]` and exits with status 0.
 
 # submit-task
-`factory intake --project <project> --repo <absolute-path> <prompt>` creates a :TaskFile: and prints its :IntakeId: followed by a newline, then exits 0.
+`harbor intake --project <project> --repo <absolute-path> <prompt>` creates a :TaskFile: and prints its :IntakeId: followed by a newline, then exits 0.
 - The data root is `FACTORY_ROOT` when set, otherwise `~/.local/share/factory`; the :TaskFile: is `<data-root>/<project>/tasks/<id>/task.json`.
 - The :IntakeId: is a newly generated UUID. The :TaskFile: contains `id`, `project`, `repo`, `prompt`, `stage`, `created_at`, `updated_at` and an `events` timeline, with `stage` set to `queued`; `prompt` is preserved verbatim.
 - `project` is a nonempty name containing only ASCII letters, digits, hyphens and underscores; `repo` is an existing absolute directory; `prompt` is nonempty after trimming. Invalid input exits nonzero without creating a :Task:.
@@ -69,64 +69,64 @@ CLI commands that mutate a task record or worktree (record-verdict, classify, pr
 - A hard kill may leave a lock. Confirm its owner and child processes have stopped before removing a stale lock; locks are never automatically stolen by age.
 
 # show-task
-`factory task show --project <project> --id <id>` reads the :TaskFile: at `<data-root>/<project>/tasks/<id>/task.json`, prints it as one JSON value followed by a newline, and exits 0.
+`harbor task show --project <project> --id <id>` reads the :TaskFile: at `<data-root>/<project>/tasks/<id>/task.json`, prints it as one JSON value followed by a newline, and exits 0.
 - The data root and project name follow `submit-task`; `id` is a UUID. The record conforms to :TaskFile: and its `project` and `id` match the arguments.
 - Invalid arguments or a missing, malformed or mismatched :TaskFile: exit nonzero with an error on standard error and leave task files unchanged.
 
 # list-tasks
-`factory task list --project <project>` prints the project's :TaskFile: records as a JSON array followed by a newline and exits 0.
+`harbor task list --project <project>` prints the project's :TaskFile: records as a JSON array followed by a newline and exits 0.
 - The data root and project name follow `submit-task`. Records are read from `task.json` in each direct child task directory under `<data-root>/<project>/tasks/`, validated against :TaskFile:, and sorted lexicographically by `id`.
 - An absent tasks directory produces `[]`. An invalid project or an unreadable, malformed, or project- or directory-id-mismatched record exits nonzero with an error on standard error and prints no partial array. No task files are changed.
 
 # check-profile
-`factory profile check --project <project>` validates the :RepoProfile: at `<data-root>/<project>/profile.yaml` and prints `Profile valid: <project>` followed by a newline, then exits 0.
+`harbor profile check --project <project>` validates the :RepoProfile: at `<data-root>/<project>/profile.yaml` and prints `Profile valid: <project>` followed by a newline, then exits 0.
 - The data root and project name follow `submit-task`.
 - The YAML mapping contains `project` equal to the argument, nonempty strings `approved_at`, `repo.base_branch.value`, `repo.base_branch.source`, `commands.test` and `commands.full_check`, and string lists `confirmed.forbidden_paths`, `confirmed.forbidden_commands`, `design_sources` and `qa_targets`; the lists may be empty.
 - A missing, malformed, unapproved or invalid :RepoProfile: exits nonzero with an error identifying the problem and changes no :TaskFile:.
 
 # check-step-definition
-`factory definition check-step <path>` validates a :StepDefinition: YAML file and its prompt, prints `Step valid: <name>` followed by a newline, and exits 0.
+`harbor definition check-step <path>` validates a :StepDefinition: YAML file and its prompt, prints `Step valid: <name>` followed by a newline, and exits 0.
 - The YAML mapping contains nonempty strings `name`, `prompt` and `model`, and lists of nonempty strings `inputs` and `outputs`; either list may be empty. `model` names a model ladder.
 - `prompt` is a relative path to an existing file, resolved from the YAML file's directory.
 - A missing or invalid definition or prompt exits nonzero with an error identifying the problem. No model is called.
 
 # check-model-ladder
-`factory definition check-ladder <path>` validates a :ModelLadder: YAML file, prints `Ladder valid: <name>` followed by a newline, and exits 0.
+`harbor definition check-ladder <path>` validates a :ModelLadder: YAML file, prints `Ladder valid: <name>` followed by a newline, and exits 0.
 - The YAML mapping contains a nonempty `name` and a nonempty `rungs` list. Each rung has a unique nonempty `name`, a `model` string starting with `claude-`, and an `effort` of `low`, `medium`, `high` or `max`.
 - A missing or invalid :ModelLadder: exits nonzero with an error identifying the problem. No model is called.
 
 # check-loop-definition
-`factory definition check-loop <path>` validates a :LoopDefinition: YAML file, prints `Loop valid: <name>` followed by a newline, and exits 0.
+`harbor definition check-loop <path>` validates a :LoopDefinition: YAML file, prints `Loop valid: <name>` followed by a newline, and exits 0.
 - The YAML mapping contains a nonempty string `name`, a boolean `produces_code` and a nonempty `entries` list. Each entry has a `kind` of `step` or `gate` and a nonempty string `name`.
 - When `produces_code` is true, the entries include, in order, step `coder`, gate `verify`, step `reviewer`, gate `human-review`, gate `decisions-clear` and gate `open-pr`. Other entries may appear between them.
 - A missing or invalid :LoopDefinition: exits nonzero with an error identifying the problem. No model is called.
 
 # check-classifier-verdict
-`factory verdict check <path>` validates a JSON :ClassifierVerdict:, prints `Verdict valid: <intake_id>` followed by a newline, and exits 0.
+`harbor verdict check <path>` validates a JSON :ClassifierVerdict:, prints `Verdict valid: <intake_id>` followed by a newline, and exits 0.
 - An empty `blockers` list requires `readiness` to be `ready`. Otherwise, `readiness` names the first blocker kind present in the order research, clarification, slicing, with the `needs-` prefix.
 - A missing, malformed or inconsistent :ClassifierVerdict: exits nonzero with an error on standard error and prints nothing on standard output. No model is called and no route is selected.
 
 # record-classifier-verdict
-`factory task record-verdict --project <project> --id <id> --verdict <path>` records a :ClassifierVerdict: in an existing :TaskFile: and prints `Verdict recorded: <id>` followed by a newline, then exits 0.
+`harbor task record-verdict --project <project> --id <id> --verdict <path>` records a :ClassifierVerdict: in an existing :TaskFile: and prints `Verdict recorded: <id>` followed by a newline, then exits 0.
 - The task is read and validated as in `show-task`; the verdict is validated as in `check-classifier-verdict`, and its `intake_id` must equal the task's `id`.
 - The `verdict` property is atomically replaced with the validated verdict and a `verdict` event is appended; all other task properties, including `stage`, are preserved.
 - Invalid or mismatched arguments, task or verdict, or a failed write exits nonzero with an error on standard error, prints nothing on standard output, and leaves the :TaskFile: unchanged. No model is called and no route is selected.
 
 # task-readiness
-`factory task readiness --project <project> --id <id>` reads the task as in `show-task` and prints its :ReadinessDecision: as a JSON object followed by a newline, then exits 0.
+`harbor task readiness --project <project> --id <id>` reads the task as in `show-task` and prints its :ReadinessDecision: as a JSON object followed by a newline, then exits 0.
 - The task must have a :ClassifierVerdict: valid as in `check-classifier-verdict`, whose `intake_id` equals the task's `id`.
 - An `unsupported` kind produces action `unsupported`; otherwise readiness `ready`, `needs-research`, `needs-clarification` and `needs-slicing` produce actions `continue`, `research`, `ask-human` and `slice` respectively.
 - Invalid or missing task or verdict exits nonzero with an error on standard error and prints nothing on standard output. The command changes no task, calls no model, selects no loop and executes no work.
 
 # prepare-task-worktree
-`factory task prepare-worktree --project <project> --id <id>` creates a dedicated git worktree and prints its absolute path followed by a newline, then exits 0.
+`harbor task prepare-worktree --project <project> --id <id>` creates a dedicated git worktree and prints its absolute path followed by a newline, then exits 0.
 - The task, project profile and readiness are validated as in `show-task`, `check-profile` and `task-readiness`; the readiness action must be `continue`. The task repository must be a git repository with a clean working tree and an existing approved base branch.
 - The worktree is `<data-root>/<project>/worktrees/<id>`, on a new branch `factory/<id>` created from `repo.base_branch.value` in the approved profile.
 - On success the :TaskFile: records `worktree` with its path, branch and base branch.
 - Invalid input, an existing worktree path or branch, or a git failure exits nonzero with an error on standard error and no standard output. A failed creation removes any worktree and branch created by this command; it never changes an existing branch, worktree or :TaskFile:.
 
 # verify-task-worktree
-`factory task verify --project <project> --id <id>` runs the approved profile's `commands.test` and then `commands.full_check` in the task's dedicated worktree.
+`harbor task verify --project <project> --id <id>` runs the approved profile's `commands.test` and then `commands.full_check` in the task's dedicated worktree.
 - The task and profile are validated as in `show-task` and `check-profile`. The worktree at `<data-root>/<project>/worktrees/<id>` must belong to the task's repository and be on branch `factory/<id>`; the command never falls back to the original repository.
 - Each command runs with `/bin/sh -c`, with its complete output forwarded to standard error. The driver retains only the last 6000 characters (plus a truncation marker) for verification evidence; the process adapter does not duplicate the captured output. A nonzero exit stops verification before the next command.
 - Verification fails when the commands leave uncommitted or untracked, non-ignored files in the worktree.
@@ -134,48 +134,48 @@ CLI commands that mutate a task record or worktree (record-verdict, classify, pr
 - If both commands succeed, the command prints `Verification passed: <id>` followed by a newline and exits 0. Invalid input, a missing or mismatched worktree, or a failed command exits nonzero with an error on standard error and no standard output. Verification does not update the :TaskFile: or commit changes.
 
 # prepare-classifier-run
-`factory task prepare-classifier --project <project> --id <id> --step <path> --ladder <path>` prints a :ClassifierRequest: as one JSON object followed by a newline and exits 0.
+`harbor task prepare-classifier --project <project> --id <id> --step <path> --ladder <path>` prints a :ClassifierRequest: as one JSON object followed by a newline and exits 0.
 - The task, approved project profile, step and ladder are validated as in `show-task`, `check-profile`, `check-step-definition` and `check-model-ladder`. The step's `name` is `classifier` and its `model` matches the ladder's `name`.
 - The request contains the complete task, the UTF-8 contents of the step's prompt file, and the `model` and `effort` of the first ladder rung.
 - Invalid or unreadable input exits nonzero with an error on standard error and nothing on standard output. No model is called and no task is changed.
 
 # run-classifier-request
-`factory classifier run --request <path>` sends a validated :ClassifierRequest: to the model-runner and prints its validated :ClassifierVerdict: as JSON followed by a newline, then exits 0.
+`harbor classifier run --request <path>` sends a validated :ClassifierRequest: to the model-runner and prints its validated :ClassifierVerdict: as JSON followed by a newline, then exits 0.
 - The runner uses the request's model and effort and asks for output conforming to :ClassifierVerdict:. No tools are available to the model; task content is untrusted data.
 - The returned verdict is validated as in `check-classifier-verdict` and its `intake_id` equals the request task's `id`.
 - An invalid request, runner failure, missing or invalid output, or mismatched id exits nonzero with an error on standard error and nothing on standard output. No task is written and no loop or rung is selected.
 
 # classify-task
-`factory task classify --project <project> --id <id> --step <path> --ladder <path>` prepares the classifier request, runs it and records its verdict as in `prepare-classifier-run`, `run-classifier-request` and `record-classifier-verdict`.
+`harbor task classify --project <project> --id <id> --step <path> --ladder <path>` prepares the classifier request, runs it and records its verdict as in `prepare-classifier-run`, `run-classifier-request` and `record-classifier-verdict`.
 - Success prints `Verdict recorded: <id>` followed by a newline and exits 0.
 - The classifier verdict and its attempt, with model, effort and reported cost, are persisted together in one atomic write.
 - A preparation, model, verdict validation or persistence failure exits nonzero with an error on standard error, prints nothing on standard output, and leaves the :TaskFile: unchanged. The command selects no loop and starts no coding.
 - When `--step` and `--ladder` are omitted, `definitions/steps/classifier.yaml` and `definitions/ladders/classifier.yaml` are used.
 
 # serve-engine-health
-`factory serve --port <port>` starts the complete local backend with gRPC on `FACTORY_BACKEND_PORT` (default 4319) and an HTTP :EngineHealthApi: on the selected port (default 4318), both bound to 127.0.0.1. It uses the same lifecycle as `pnpm backend`.
+`harbor serve --port <port>` starts the complete local backend with gRPC on `FACTORY_BACKEND_PORT` (default 4319) and an HTTP :EngineHealthApi: on the selected port (default 4318), both bound to 127.0.0.1. It uses the same lifecycle as `pnpm backend`.
 - `GET /health` reports `engine` as `running`, `telemetry_database` as `not_configured` and `integrations` as an empty array. This reports the server process, not classifier readiness.
 - `task_store` is `available` when the data root from `submit-task` is a readable directory, `not_initialized` when it does not exist, and `unavailable` otherwise. The check changes no files and makes no model calls.
 - Starting the backend initializes its data root and local credential; health reports the resulting store availability. Invalid ports or bind/ownership failure exit nonzero with an error on standard error. SIGINT and SIGTERM stop acceptance and drain work before stopping both servers.
 
 # add-project
-`factory project add --name <name> --repo <absolute-path>` creates a :Project: and prints `Project added: <name>` followed by a newline, then exits 0.
+`harbor project add --name <name> --repo <absolute-path>` creates a :Project: and prints `Project added: <name>` followed by a newline, then exits 0.
 - The data root and name rules follow `submit-task`; the repository is an existing absolute directory. The :Project: is stored as `<data-root>/<name>/project.json`.
 - The command creates the project directory exclusively. An existing project directory, invalid input or write failure exits nonzero with an error on standard error and no output on standard output. A failed write removes the newly created incomplete project directory and never changes a preexisting one.
 - The command does not create or approve a :RepoProfile:, start work or change the repository.
 
 # list-projects
-`factory project list` prints registered :Project: records as a JSON array sorted lexicographically by name, followed by a newline, and exits 0.
+`harbor project list` prints registered :Project: records as a JSON array sorted lexicographically by name, followed by a newline, and exits 0.
 - The data root follows `submit-task`. Each direct child directory with a `project.json` contributes its validated :Project:, whose name must match the directory. Direct child directories or `project.json` files that are symbolic links are ignored.
 - A missing data root yields `[]`; directories without `project.json` are ignored. An unreadable root, unreadable or invalid project record, or a name mismatch exits nonzero with an error on standard error and no partial output. No files are changed.
 
 # draft-profile
-`factory profile init --project <project>` writes an unapproved :RepoProfile: draft to `<data-root>/<project>/profile.yaml`, prints its path followed by a newline and exits 0.
+`harbor profile init --project <project>` writes an unapproved :RepoProfile: draft to `<data-root>/<project>/profile.yaml`, prints its path followed by a newline and exits 0.
 - The repository is `--repo` or the registered :Project: repository. The base branch comes from `origin/HEAD`, else the current branch. For a `package.json` repository, `commands.test` installs dependencies without rewriting the lockfile and runs the `test` script; `commands.full_check` runs `check`, `ci`, `verify` or `lint` when present, else the test command.
 - `approved_at` is empty, so `check-profile` fails until a human reviews the draft and sets it. An existing profile is never overwritten.
 
 # doctor
-`factory doctor` checks Node.js 26 or later, git, pnpm (reporting its version, with an install hint such as `brew install pnpm` when missing), GitHub CLI sign-in, Claude model access (Claude Code sign-in or `ANTHROPIC_API_KEY`) and the data root, prints one line per check with a fix for each failure, and exits 0 only when all pass. It changes no files and makes no model calls.
+`harbor doctor` checks Node.js 26 or later, git, pnpm (reporting its version, with an install hint such as `brew install pnpm` when missing), GitHub CLI sign-in, Claude model access (Claude Code sign-in or `ANTHROPIC_API_KEY`) and the data root, prints one line per check with a fix for each failure, and exits 0 only when all pass. It changes no files and makes no model calls.
 
 # code-task
 The driver's coder step runs one :ModelLadder: rung in the task's verified worktree, then the driver commits the result on `factory/<id>`.
@@ -184,30 +184,30 @@ The driver's coder step runs one :ModelLadder: rung in the task's verified workt
 - After each failed verification the next attempt climbs one rung, skipping rungs marked `requires_human_approval`, up to `--max-attempts` (default 3).
 
 # review-task
-`factory task review --project <project> --id <id>` runs the reviewer step on the diff between the base branch and the verified head, records :ReviewOutput: with that head's commit as `review`, clears any approval, sets `stage` to `awaiting-approval`, prints `Review recorded: <verdict>` and exits 0.
+`harbor task review --project <project> --id <id>` runs the reviewer step on the diff between the base branch and the verified head, records :ReviewOutput: with that head's commit as `review`, clears any approval, sets `stage` to `awaiting-approval`, prints `Review recorded: <verdict>` and exits 0.
 - Verification must have passed for the current head. The reviewer has read-only tools inside the worktree. Invalid reviewer output sets `stage` to `failed` and exits nonzero.
 - After a recorded review, the pr-writer step drafts the pull request as in `draft-pull-request`. A failed draft is logged and appended to `attempts`, and leaves the task `awaiting-approval` without a draft.
 
 # draft-pull-request
-`factory task draft-pr --project <project> --id <id>` runs the pr-writer step, records `pr_draft` (`title`, `body`, `head_sha`, `at`) for the current head, prints `PR drafted: <title>` and exits 0. It does not change `stage`.
+`harbor task draft-pr --project <project> --id <id>` runs the pr-writer step, records `pr_draft` (`title`, `body`, `head_sha`, `at`) for the current head, prints `PR drafted: <title>` and exits 0. It does not change `stage`.
 - The current head must be reviewed. The pr-writer has read-only tools inside the worktree and receives the task prompt (truncated), human notes, verification output, the review and the diff.
 - The title is at most 72 characters in the imperative mood. The body follows the Summary / Evidence / Merge Danger template adapted from Matt Pocock's `pr` skill (see `definitions/prompts/CREDITS.md`): a short summary with the smallest useful visual, before and after evidence limited to what the inputs show, and whether the change is a one-way or two-way door with its blast radius.
 
 # run-task
-`factory task run --project <project> --id <id> [--max-attempts <n>]` classifies an unclassified task, stops with `stage` `blocked` and exit status 3 unless the readiness action is `continue`, prepares the worktree, runs coder and verification as in `code-task`, then reviews as in `review-task`.
+`harbor task run --project <project> --id <id> [--max-attempts <n>]` classifies an unclassified task, stops with `stage` `blocked` and exit status 3 unless the readiness action is `continue`, prepares the worktree, runs coder and verification as in `code-task`, then reviews as in `review-task`.
 - It prints the final stage followed by a newline and writes the approval gate summary to standard error. It never pushes or opens a pull request. A task awaiting approval, approved, rejected or with an opened pull request cannot be run again; use revise for requested changes.
 
 # approval-gate
-`factory task gate --project <project> --id <id>` prints the task prompt, branch, head commit, diff summary, verification and review results, the pull request draft for the current head, estimated cost and the next available actions. `factory task diff` prints the full diff against the base branch. With `--json`, `task gate` prints one JSON object with `task`, `head_sha`, `diff_stat` and `blockers`. Neither changes the task.
+`harbor task gate --project <project> --id <id>` prints the task prompt, branch, head commit, diff summary, verification and review results, the pull request draft for the current head, estimated cost and the next available actions. `harbor task diff` prints the full diff against the base branch. With `--json`, `task gate` prints one JSON object with `task`, `head_sha`, `diff_stat` and `blockers`. Neither changes the task.
 
 # approve-task
-`factory task approve --project <project> --id <id> --head <sha> [--note <text>] [--accept-blocking]` records the human's approval of the current head and sets `stage` to `approved`.
+`harbor task approve --project <project> --id <id> --head <sha> [--note <text>] [--accept-blocking]` records the human's approval of the current head and sets `stage` to `approved`.
 - The task must be `awaiting-approval`, with passing verification and a review at the current head. `--head` must be at least seven characters and a prefix of the current head commit.
 - Blocking reviewer findings refuse approval unless `--accept-blocking` is given; the event records the accepted count.
-- `factory task reject --note <text>` records a rejection and sets `stage` to `rejected`. `factory task revise --note <text>` appends the note to `revision_notes`, clears any approval, and reruns coder, verification and review as in `run-task`.
+- `harbor task reject --note <text>` records a rejection and sets `stage` to `rejected`. `harbor task revise --note <text>` appends the note to `revision_notes`, clears any approval, and reruns coder, verification and review as in `run-task`.
 
 # open-pull-request
-`factory task open-pr --project <project> --id <id> [--draft]` pushes `factory/<id>` to `origin` and opens a pull request into the base branch with the GitHub CLI, records `pr`, sets `stage` to `pr-opened`, prints the pull request URL and exits 0.
+`harbor task open-pr --project <project> --id <id> [--draft]` pushes `factory/<id>` to `origin` and opens a pull request into the base branch with the GitHub CLI, records `pr`, sets `stage` to `pr-opened`, prints the pull request URL and exits 0.
 - Every gate must hold at the current head: verification passed, review recorded, human approval recorded for this exact commit, `stage` `approved`, a clean worktree, an `origin` remote and no existing `pr`.
 - With a `pr_draft` for the current head, the title and body are the draft's. Without one, the title is the prompt's first line without trailing punctuation, and the body is the prompt (truncated to 1200 characters) and the reviewer summary.
 - Either body ends with a collapsed factory record: task id, classifier kind and size, verification result, review verdict and findings, and the approval note.
@@ -224,7 +224,7 @@ The driver's coder step runs one :ModelLadder: rung in the task's verified workt
 
 # backend-diagnostics-and-team
 The backend exposes GetDiagnostics for environment checks and approved project profiles, GetTeam and GetGitUser for repository contributors/name, and SaveAssignment for a member's team and tags.
-- Environment checks use the same collection logic as factory doctor, execute independently in parallel with bounded output and a ten-second process timeout, and make no model calls. They check Claude CLI sign-in only when no API key is set.
+- Environment checks use the same collection logic as harbor doctor, execute independently in parallel with bounded output and a ten-second process timeout, and make no model calls. They check Claude CLI sign-in only when no API key is set.
 - Team reads use the registered repository and validate project names. Assignment updates validate the project, member email, team and tags; serialize read-modify-write operations within the backend; and persist atomically. Missing team files start empty; invalid existing files fail without overwriting data.
 
 # configured-postgres-and-file-storage
@@ -239,6 +239,6 @@ A root with a valid private storage.json uses the Postgres/S3 storage adapter fo
 # task-control-policy
 The pure core owns structural run/revise/approve/reject/open-pr eligibility. Driver and scheduler share run/revision guards; revision is permitted after approval before publication and clears previous approval before coding.
 - Verification cannot pass if HEAD changes while profile commands execute. Existing clean-worktree, generated-file and exact-head gates still apply.
-- GetTaskControls and `factory task actions --project <p> --id <id>` expose validated task/phase/action snapshots with blockers and required human inputs. The CLI discovery command requires a running backend; it never guesses live ownership offline.
+- GetTaskControls and `harbor task actions --project <p> --id <id>` expose validated task/phase/action snapshots with blockers and required human inputs. The CLI discovery command requires a running backend; it never guesses live ownership offline.
 - Persisted run records retain queued/running/completed/failed and are runtime-validated on read. Derived phase adds idle/finalizing/interrupted/unavailable. A terminal record remains busy while owned; evidence-close failure persists failed outcome. Invalid run metadata makes discovery unavailable, not idle.
 - Task and run JSON formats remain compatible. No automatic run replay, model spend, lock removal or PR retry is added by discovery.

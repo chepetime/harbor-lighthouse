@@ -20,4 +20,5 @@ test-results/
 .DS_Store
 
 # Local Docker data-service credentials (generated with mode 0600).
+.harbor-data.env
 .factory-data.env

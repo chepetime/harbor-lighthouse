@@ -1,44 +1,19 @@
 #!/usr/bin/env node
 // Runs only data services in Docker; applications stay on the host.
-import { randomBytes } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
-import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { dataRoot } from '../packages/adapters-fs/src/index.ts';
 import { DataStorage } from '../packages/adapters-data/src/index.ts';
+import { DATA_ENV, LEGACY_DATA_ENV, dataEnvPath, ensureDataEnv, storageConfig } from './data-env.mjs';
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
-const envFile = join(repo, '.factory-data.env');
+const envFile = dataEnvPath(repo);
 const action = process.argv[2] ?? 'status';
-let env;
-try {
-  env = parseEnv(await readFile(envFile, 'utf8'));
-} catch (error) {
-  if (error.code !== 'ENOENT' || action !== 'up') throw error;
-  env = {
-    POSTGRES_PASSWORD: randomBytes(24).toString('hex'),
-    S3_ACCESS_KEY: randomBytes(12).toString('hex'),
-    S3_SECRET_KEY: randomBytes(24).toString('hex'),
-    POSTGRES_PORT: '15432',
-    S3_PORT: '18333',
-  };
-  await writeFile(
-    envFile,
-    Object.entries(env)
-      .map(([key, value]) => `${key}=${value}`)
-      .join('\n') + '\n',
-    { flag: 'wx', mode: 0o600 },
-  );
-}
-const config = {
-  kind: 'postgres-s3',
-  databaseUrl: `postgresql://factory:${env.POSTGRES_PASSWORD}@127.0.0.1:${env.POSTGRES_PORT}/factory`,
-  endpoint: `http://127.0.0.1:${env.S3_PORT}`,
-  bucket: 'factory-artifacts',
-  accessKeyId: env.S3_ACCESS_KEY,
-  secretAccessKey: env.S3_SECRET_KEY,
-};
+const { env, source } = ensureDataEnv({ repo, root: dataRoot(), generate: action === 'up' });
+if (source === 'legacy') console.log(`Renamed ${LEGACY_DATA_ENV} to ${DATA_ENV}.`);
+if (source === 'storage')
+  console.log(`Rebuilt ${DATA_ENV} from the credentials in ${join(dataRoot(), 'storage.json')}.`);
+const config = storageConfig(env);
 function compose(args) {
   const result = spawnSync(
     'docker',

@@ -92,13 +92,6 @@ if (hostAgentSession(process.env) && !process.argv.includes(ACCEPT_AGENT_SESSION
 clearStaleLock();
 // Without storage.json the backend uses file mode and needs no data services.
 if (existsSync(join(root, 'storage.json'))) {
-  // data.mjs up generates new credentials when this file is missing, and Compose then recreates the
-  // shared containers with them. Only the checkout that created the services may start them.
-  if (!existsSync(join(repo, '.factory-data.env')))
-    throw new Error(
-      `Storage is configured in ${root}, but this checkout has no .factory-data.env. ` +
-        'Run this from the checkout that owns the data services.',
-    );
   await startDocker();
   run('data.mjs', ['up']);
 }

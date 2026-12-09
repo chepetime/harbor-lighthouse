@@ -1,13 +1,13 @@
-// Spawns the real `factory` executable against a temporary data root. No model, GitHub or network calls.
+// Spawns the real `harbor` executable against a temporary data root. No model, GitHub or network calls.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pnpmCheck } from '../src/doctor.ts';
 
-const BIN = resolve(import.meta.dirname, '..', '..', '..', 'bin', 'factory');
+const BIN = resolve(import.meta.dirname, '..', '..', '..', 'bin', 'harbor');
 const DEFS = resolve(import.meta.dirname, '..', '..', '..', 'definitions');
 
 async function env() {
@@ -25,7 +25,7 @@ function factory(root: string, ...args: string[]) {
 test('help', () => {
   const r = factory('/nonexistent', '--help');
   assert.equal(r.code, 0);
-  assert.match(r.stdout, /^Usage: factory \[options\]/);
+  assert.match(r.stdout, /^Usage: harbor \[options\]/);
 });
 
 test('intake, show and list', async () => {
@@ -179,7 +179,7 @@ test('serve starts the full backend and reports health on 127.0.0.1', async () =
   }
 });
 
-test('setup links factory into the bin directory and is safe to rerun', async () => {
+test('setup links harbor into the bin directory and is safe to rerun', async () => {
   const { base } = await env();
   const binDir = join(base, 'bin');
   const script = resolve(import.meta.dirname, '..', '..', '..', 'scripts', 'setup.mjs');
@@ -194,16 +194,24 @@ test('setup links factory into the bin directory and is safe to rerun', async ()
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /is not on your PATH/);
   }
-  const linked = spawnSync(join(binDir, 'factory'), ['--help'], { encoding: 'utf8' });
-  assert.match(linked.stdout, /^Usage: factory/);
-  // Replace the link itself (writing through it would overwrite bin/factory).
+  const linked = spawnSync(join(binDir, 'harbor'), ['--help'], { encoding: 'utf8' });
+  assert.match(linked.stdout, /^Usage: harbor/);
+  const alias = spawnSync(join(binDir, 'factory'), ['--help'], { encoding: 'utf8' });
+  assert.match(alias.stdout, /^Usage: harbor/);
+
+  // Another checkout's `factory` link is not taken over.
+  const elsewhere = join(base, 'other-checkout', 'bin', 'factory');
   await rm(join(binDir, 'factory'));
-  await writeFile(join(binDir, 'factory'), 'not a link');
-  const refused = spawnSync(process.execPath, [script, '--no-install', '--no-doctor', '--no-hooks'], {
-    encoding: 'utf8',
-    env: { ...process.env, FACTORY_BIN_DIR: binDir },
-  });
-  assert.equal(refused.status, 1);
+  await symlink(elsewhere, join(binDir, 'factory'));
+  const kept = run();
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.match(kept.stdout, /Left .*factory alone/);
+  assert.equal(await readlink(join(binDir, 'factory')), elsewhere);
+
+  // Replace the link itself (writing through it would overwrite bin/harbor).
+  await rm(join(binDir, 'harbor'));
+  await writeFile(join(binDir, 'harbor'), 'not a link');
+  assert.equal(run().status, 1);
 });
 
 test('receipt issue signs what the task proves; verify catches an edit', async () => {

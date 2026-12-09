@@ -25,9 +25,9 @@ pnpm data:migrate # validates, imports, verifies, then activates the new storage
 pnpm web -- --dev # Next.js and backend remain native macOS processes
 ```
 
-`pnpm backend` or `factory serve` starts only the host backend. `pnpm data:status` shows container state. `pnpm data:down` stops data services and preserves their volumes. Bring them up before starting a configured backend; missing services produce an error, never a silent fallback to old task files.
+`pnpm backend` or `harbor serve` starts only the host backend. `pnpm data:status` shows container state. `pnpm data:down` stops data services and preserves their volumes. Bring them up before starting a configured backend; missing services produce an error, never a silent fallback to old task files.
 
-`data:up` generates `.factory-data.env` with random database/S3 credentials and mode 0600. It is ignored by Git. This file supplies Docker Compose; do not regenerate it when reusing existing volumes. The configured backend/CLI discovers its connections through `<FACTORY_ROOT>/storage.json`, also mode 0600. No credentials are sent to the browser.
+`data:up` writes `.harbor-data.env` (mode 0600, ignored by Git), which supplies Docker Compose. When `<FACTORY_ROOT>/storage.json` already exists, it rebuilds the file from those credentials, because Postgres keeps the password it was first created with; only a fresh installation gets random credentials. Any checkout can therefore run `data:up` against the shared containers. A file that disagrees with `storage.json` is refused with the names of the differing keys. An old `.factory-data.env` is renamed on first use. The configured backend/CLI discovers its connections through `<FACTORY_ROOT>/storage.json`, also mode 0600. No credentials are sent to the browser.
 
 The existing app has been imported and activated. Repositories and worktree paths stay exactly where they were. The migration manifest is recorded in Postgres.
 
@@ -66,7 +66,7 @@ For a consistent backup, stop the host backend first so no new artifact/index wr
 
 - A Postgres `pg_dump` in custom format (`pg_dump -U factory -d factory -Fc` inside the Postgres service).
 - The SeaweedFS artifact volume, copied while the file service is stopped, or a complete S3 object export with its keys intact.
-- `.factory-data.env`, the host `storage.json`, and project profile YAML files, stored privately.
+- `.harbor-data.env`, the host `storage.json`, and project profile YAML files, stored privately.
 - The host-only stores under `FACTORY_ROOT`: `receipt-key/`, `<project>/features/`, `<project>/memory/` and `<project>/reviews/`. Postgres does not hold them. See [Storage ownership](storage-ownership.md) for every entity.
 
 Restore database and artifact data from the same backup point. Worktrees/repositories need their own Git/filesystem backup; they are deliberately outside Docker. The preserved original task files are only the import-time snapshot, not a backup of later runs.

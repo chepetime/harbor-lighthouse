@@ -986,7 +986,7 @@ export async function renderRun(
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
-              No draft for this commit. Run <span className="font-mono">factory task draft-pr</span> to write
+              No draft for this commit. Run <span className="font-mono">harbor task draft-pr</span> to write
               one.
             </p>
           )}

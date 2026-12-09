@@ -70,7 +70,7 @@ Stop it with Ctrl-C or SIGTERM to its `web.mjs`. Remove the checkout from anothe
 
 ## Rules for both modes
 
-- Never run `pnpm data:up` from a checkout without `.factory-data.env`. It makes new credentials and recreates the shared containers, and every RPC then fails while `/health` stays green.
+- `pnpm data:up` in a checkout without `.harbor-data.env` rebuilds it from `storage.json`. If it refuses because the file disagrees with `storage.json`, move the file aside rather than editing `storage.json`: the containers were created with the credentials in `storage.json`.
 - Never validate backend changes against a backend that another agent started.
 - The app can run real agents and write project data. Do not run tasks only to check rendering.
 

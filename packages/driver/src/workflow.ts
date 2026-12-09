@@ -234,7 +234,7 @@ export class Driver {
   async readiness(project: string, id: string) {
     const task = await this.deps.tasks.read(project, id);
     if (!task.verdict)
-      throw new DriverError('task has no classifier verdict; run `factory task classify` first');
+      throw new DriverError('task has no classifier verdict; run `harbor task classify` first');
     return readinessDecision(task.verdict);
   }
 
@@ -784,7 +784,7 @@ export class Driver {
       }
     }
     throw new DriverError(
-      `verification still failing after ${maxAttempts} coder attempt(s); see \`factory task show\``,
+      `verification still failing after ${maxAttempts} coder attempt(s); see \`harbor task show\``,
     );
   }
 

@@ -137,7 +137,7 @@ export async function systemStatus(): Promise<StatusReport> {
         name: 'Projects',
         status: 'warn',
         detail: 'No projects registered',
-        fix: 'Add one on the Projects page (/projects) or with `factory project add`.',
+        fix: 'Add one on the Projects page (/projects) or with `harbor project add`.',
       });
   }
   return { checkedAt: diagnostics.ok ? diagnostics.value.checked_at : new Date().toISOString(), checks };

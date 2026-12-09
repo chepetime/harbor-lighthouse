@@ -1,4 +1,4 @@
-// Shared shape of the settings page's system checks, plus the pure parser for `factory doctor`.
+// Shared shape of the settings page's system checks, plus the pure parser for `harbor doctor`.
 
 export type CheckStatus = 'ok' | 'warn' | 'fail';
 export type CheckGroup = 'Environment' | 'Engine' | 'Projects';

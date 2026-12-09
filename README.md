@@ -48,10 +48,10 @@ cd "$HOME/code/factory-elections"
 
 export PATH="$HOME/.local/bin:$PATH"
 pnpm run setup
-factory doctor
+harbor doctor
 ```
 
-`pnpm run setup` installs locked dependencies, links `factory` into `~/.local/bin`, and runs the environment checks. Use `pnpm run setup`, not pnpm's unrelated `pnpm setup` command. Add the PATH export to your shell configuration for future terminals. If setup reports a failed check, resolve that check and rerun `factory doctor`.
+`pnpm run setup` installs locked dependencies, links `harbor` into `~/.local/bin` (plus `factory`, its former name, unless another checkout already owns that link), and runs the environment checks. Use `pnpm run setup`, not pnpm's unrelated `pnpm setup` command. Add the PATH export to your shell configuration for future terminals. If setup reports a failed check, resolve that check and rerun `harbor doctor`.
 
 The backend and CLI run TypeScript directly with Node. The web app builds when started in production mode (`pnpm prod`).
 
@@ -76,7 +76,7 @@ Two private configuration files are generated:
 
 | File | Purpose |
 | --- | --- |
-| `.factory-data.env` in the factory checkout | Docker database/S3 credentials and host ports |
+| `.harbor-data.env` in the checkout | Docker database/S3 credentials and host ports |
 | `$FACTORY_ROOT/storage.json` | Backend/CLI connections to those services |
 
 Keep these files on this machine. On another computer, generate new credentials and volumes through the same setup flow. Existing local volumes must continue using their original credentials. Use the same `FACTORY_ROOT` for all CLI and app commands; the default is the path shown above.
@@ -94,12 +94,12 @@ git -C "$TARGET_REPO" status --short
 git -C "$TARGET_REPO" config user.name
 git -C "$TARGET_REPO" config user.email
 
-factory project add --name "$FACTORY_PROJECT" --repo "$TARGET_REPO"
+harbor project add --name "$FACTORY_PROJECT" --repo "$TARGET_REPO"
 ```
 
 Project names contain only letters, numbers, hyphens, and underscores. The repository needs a GitHub `origin`, an existing local base branch, and a clean working tree before running a task. Configure a Git commit name/email if the checks above return empty values.
 
-Adding a project (here or in the web app) also drafts its profile and prints the path, normally `$FACTORY_ROOT/my-app/profile.yaml`. It never replaces an existing profile; `factory profile init --project <name>` drafts one if it is missing. Review it against the target repository:
+Adding a project (here or in the web app) also drafts its profile and prints the path, normally `$FACTORY_ROOT/my-app/profile.yaml`. It never replaces an existing profile; `harbor profile init --project <name>` drafts one if it is missing. Review it against the target repository:
 
 - `repo.base_branch.value` must name the branch to start from and target with PRs.
 - `commands.test` must install dependencies with the repository's lockfile and run its tests in a fresh worktree.
@@ -119,9 +119,9 @@ commands:
 Use the target project's actual commands. The profile draft is evidence-based but may need changes; placeholder or missing verification commands must be resolved before running work.
 
 ```sh
-factory profile check --project "$FACTORY_PROJECT"
-factory project list
-factory task list --project "$FACTORY_PROJECT"
+harbor profile check --project "$FACTORY_PROJECT"
+harbor project list
+harbor task list --project "$FACTORY_PROJECT"
 ```
 
 Profile validation should pass, the project should appear, and a new project's task list should be `[]`.
@@ -156,30 +156,30 @@ Default ports:
 | Postgres | `127.0.0.1:15432` |
 | S3 file storage | `http://127.0.0.1:18333` |
 
-For backend-only use, run `pnpm backend` or `factory serve`. The web app calls the backend over gRPC; common CLI task actions also use it while it is running. REST currently exposes project/task lists and system status, not complete CRUD for every entity.
+For backend-only use, run `pnpm backend` or `harbor serve`. The web app calls the backend over gRPC; common CLI task actions also use it while it is running. REST currently exposes project/task lists and system status, not complete CRUD for every entity.
 
 ## Run work when requested
 
 Use the web app's New task form, or:
 
 ```sh
-TASK_ID=$(factory intake --project "$FACTORY_PROJECT" "Describe the requested change and its acceptance criteria")
-factory task run --project "$FACTORY_PROJECT" --id "$TASK_ID"
-factory task diff --project "$FACTORY_PROJECT" --id "$TASK_ID"
-factory task gate --project "$FACTORY_PROJECT" --id "$TASK_ID"
+TASK_ID=$(harbor intake --project "$FACTORY_PROJECT" "Describe the requested change and its acceptance criteria")
+harbor task run --project "$FACTORY_PROJECT" --id "$TASK_ID"
+harbor task diff --project "$FACTORY_PROJECT" --id "$TASK_ID"
+harbor task gate --project "$FACTORY_PROJECT" --id "$TASK_ID"
 ```
 
 After reviewing the diff, checks, findings, and drafted PR text, approve the actual head shown by the gate:
 
 ```sh
 REVIEWED_HEAD="paste-the-reviewed-commit-sha"
-factory task approve --project "$FACTORY_PROJECT" --id "$TASK_ID" --head "$REVIEWED_HEAD"
-factory task open-pr --project "$FACTORY_PROJECT" --id "$TASK_ID" --draft
+harbor task approve --project "$FACTORY_PROJECT" --id "$TASK_ID" --head "$REVIEWED_HEAD"
+harbor task open-pr --project "$FACTORY_PROJECT" --id "$TASK_ID" --draft
 ```
 
-With the backend running, `factory task actions --project "$FACTORY_PROJECT" --id "$TASK_ID"` returns JSON action availability, blockers and required inputs.
+With the backend running, `harbor task actions --project "$FACTORY_PROJECT" --id "$TASK_ID"` returns JSON action availability, blockers and required inputs.
 
-For changes, use `factory task revise --project "$FACTORY_PROJECT" --id "$TASK_ID" --note "What to change"`. Use `factory --help` for the full command list. Opening a PR is a separate explicit action after approval.
+For changes, use `harbor task revise --project "$FACTORY_PROJECT" --id "$TASK_ID" --note "What to change"`. Use `harbor --help` for the full command list. Opening a PR is a separate explicit action after approval.
 
 ## PR reviews and project settings
 
@@ -196,10 +196,10 @@ For changes, use `factory task revise --project "$FACTORY_PROJECT" --id "$TASK_I
 
 | Problem | Action |
 | --- | --- |
-| `factory: command not found` | Add `~/.local/bin` to PATH or use `node bin/factory` from this checkout. |
+| `harbor: command not found` | Add `~/.local/bin` to PATH or use `node bin/harbor` from this checkout. |
 | Backend/projects unavailable | Verify Docker with `docker info`, run `pnpm data:up`, and start the apps with `pnpm web -- --dev`. Confirm every process uses the same `FACTORY_ROOT`. |
 | Port already occupied | Identify the existing listener. Reuse the correct installation or stop your old instance; do not start a second owner of the same data root. |
-| Profile invalid | Review the printed profile path, actual commands, base branch, and `approved_at`; rerun `factory profile check --project <name>`. |
+| Profile invalid | Review the printed profile path, actual commands, base branch, and `approved_at`; rerun `harbor profile check --project <name>`. |
 | Ownership lock after an abrupt exit | Confirm the old process and its child workers stopped before removing a stale lock. See the recovery guide below. |
 | A check needs downloads outside npm | The coder sandbox currently permits `registry.npmjs.org`. Additional hosts require an intentional sandbox change. |
 

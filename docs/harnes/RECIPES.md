@@ -19,11 +19,11 @@ Short, ordered steps for the changes agents make most. Each lists the files in t
 
 ## Where data lives
 
-`pnpm -s factory paths` prints them. Default data root: `~/.local/share/factory`.
+`pnpm -s harbor paths` prints them. Default data root: `~/.local/share/factory`.
 
 | What | Path |
 |---|---|
-| Tickets, runs | Postgres when `<root>/storage.json` exists (data services); else files under `<root>/<project>/tasks/`. Read them with `pnpm -s factory issue show` or `task show`, not from disk. |
+| Tickets, runs | Postgres when `<root>/storage.json` exists (data services); else files under `<root>/<project>/tasks/`. Read them with `pnpm -s harbor issue show` or `task show`, not from disk. |
 | PR reviews | `<root>/<project>/reviews/<n>/` (`run.json`, `turn-K.jsonl`, `turn-K.exit`, `payload.json`) |
 | Stack log (restart, service) | `<root>/logs/stack.log` |
 | Backend lock | `<root>/backend.lock` |
