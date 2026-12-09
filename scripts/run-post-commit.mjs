@@ -24,8 +24,9 @@ import { fileURLToPath } from 'node:url';
 
 const STALE_MS = 3 * 60 * 60 * 1000;
 const env = { ...process.env };
-// Inside a hook these point at the committing repo and break `git worktree add` (Little Buddy lesson).
-for (const name of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX']) delete env[name];
+// A hook inherits the commit's GIT_* variables: GIT_DIR and friends point at the committing repo
+// and break `git worktree add`, and GIT_AUTHOR_* overrides the identity of any repo a test creates.
+for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
 
 const git = (cwd, ...args) =>
   execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
