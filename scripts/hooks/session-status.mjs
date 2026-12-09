@@ -78,14 +78,11 @@ try {
   if (recent.length) {
     const last = recent.at(-1);
     lines.push(
-      `Script failures (24h): ${recent.length}; last: ${last.script} at ${last.at}: ${last.message.split('\n')[0].slice(0, 160)}` +
-        (last.log ? ` (log ${last.log})` : ''),
+      `Script failures (24h): ${recent.length}; last: ${last.script} at ${last.at}` +
+        (last.log ? `, log ${last.log}` : ''),
     );
   }
 } catch {
   // No failures recorded yet.
 }
-lines.push(
-  `Tools: pnpm restart [--dry-run] · pnpm shot <path> · pnpm harbor paths|issue show|review diagnose|spans · see docs/harnes/RECIPES.md`,
-);
 process.stdout.write(`${lines.join('\n')}\n`);
