@@ -8,7 +8,7 @@
   "dependencies": {
     "@factory/adapters-data": "workspace:*",
     "@factory/core": "workspace:*",
-    "effect": "^4.1.6",
+    "effect": "^4.2.1",
     "zod": "^4.6.7"
   }
 }
