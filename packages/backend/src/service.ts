@@ -70,6 +70,7 @@ import * as recovery from './service-recovery.ts';
 import * as inbox from './service-inbox.ts';
 import * as stats from './service-stats.ts';
 import * as projects from './service-projects.ts';
+import * as messages from './service-messages.ts';
 import { processesIn, type RunProcess } from './run-processes.ts';
 
 /** A moved BackendService method's parameters after the service itself. */
@@ -284,6 +285,7 @@ export class BackendService {
       halt: this.halt,
       receipt: (project, id) => this.issueReceipt(project, id),
       kick: () => this.pickup?.kick(),
+      leftover: (project, id, runId) => void messages.deliverLeftover(this, project, id, runId),
       generation,
     });
     this.agents = new AgentService({ root, storage: this.storage, seed: true });
@@ -562,6 +564,12 @@ export class BackendService {
   }
   approveProfile(...args: Rest<typeof projects.approveProfile>) {
     return projects.approveProfile(this, ...args);
+  }
+  sendRunMessage(...args: Rest<typeof messages.sendRunMessage>) {
+    return messages.sendRunMessage(this, ...args);
+  }
+  removeRunMessage(...args: Rest<typeof messages.removeRunMessage>) {
+    return messages.removeRunMessage(this, ...args);
   }
   agentStats(...args: Rest<typeof stats.agentStats>) {
     return stats.agentStats(this, ...args);

@@ -6,7 +6,7 @@ import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export type NowEntry =
-  | { at: string; kind: 'run' | 'text'; text: string }
+  | { at: string; kind: 'run' | 'text' | 'user'; text: string }
   | { at: string; kind: 'tool'; tool: string; input: string; call?: string }
   | { at: string; kind: 'result'; ok: boolean; text: string; call?: string };
 
@@ -42,7 +42,7 @@ export function openCall(entries: readonly NowEntry[]): Extract<NowEntry, { kind
   const done = new Set(entries.flatMap((e) => (e.kind === 'result' && e.call ? [e.call] : [])));
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!;
-    if (e.kind === 'text' || e.kind === 'run') return undefined;
+    if (e.kind === 'text' || e.kind === 'run' || e.kind === 'user') return undefined;
     if (e.kind === 'tool' && e.call && !done.has(e.call)) return e;
   }
   return undefined;

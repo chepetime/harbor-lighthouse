@@ -415,6 +415,14 @@
                   "requestType": "Target",
                   "responseType": "Snapshot"
                 },
+                "SendRunMessage": {
+                  "requestType": "SettingsUpdate",
+                  "responseType": "Snapshot"
+                },
+                "RemoveRunMessage": {
+                  "requestType": "SettingsUpdate",
+                  "responseType": "Snapshot"
+                },
                 "ListChats": {
                   "requestType": "Snapshot",
                   "responseType": "Snapshot"

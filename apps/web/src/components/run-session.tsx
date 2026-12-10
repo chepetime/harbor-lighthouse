@@ -9,15 +9,23 @@ import { CallChip, iconForTool } from '@factory/ui/components/call-chip';
 import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
 import { NowRunning, type NowProcess } from '@/components/now-running';
+import { publishRunQueue, type QueuedMessage } from '@/components/run-queue';
 import type { TaskRecord } from '@factory/core';
 import { cn } from '@factory/ui/lib/utils';
 
 type Entry =
   | { at: string; kind: 'run'; text: string }
+  | { at: string; kind: 'user'; text: string }
   | { at: string; kind: 'text'; text: string; step?: string; sub?: boolean }
   | { at: string; kind: 'tool'; tool: string; input: string; call?: string; step?: string; sub?: boolean }
   | { at: string; kind: 'result'; ok: boolean; text: string; call?: string; sub?: boolean };
-type Session = { entries: Entry[]; live: boolean; processes?: NowProcess[] };
+type Session = {
+  entries: Entry[];
+  live: boolean;
+  processes?: NowProcess[];
+  queued?: QueuedMessage[];
+  interruptible?: boolean;
+};
 
 const POLL_MS = 1500;
 
@@ -124,6 +132,17 @@ export function RunSessionView({
   const pinned = useRef(true);
 
   useEffect(() => setSession(initial), [initial]);
+  // The composer shows what waits for the agent; it reads it from this poll rather than its own.
+  useEffect(
+    () =>
+      publishRunQueue({
+        project,
+        id: runId,
+        queued: session.queued ?? [],
+        interruptible: session.interruptible ?? false,
+      }),
+    [project, runId, session.queued, session.interruptible],
+  );
   useEffect(() => {
     if (!session.live) return;
     let alive = true;
@@ -192,7 +211,18 @@ export function RunSessionView({
     }
     if (e.kind === 'result') return;
     flush(`t${i}`);
-    if (e.kind === 'run')
+    if (e.kind === 'user')
+      blocks.push(
+        <div key={i} className="flex justify-end">
+          <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/10 px-3 py-2 text-sm leading-relaxed">
+            <p className="mb-0.5 text-xs font-medium text-muted-foreground">
+              You, while {author.name} worked
+            </p>
+            <p className="whitespace-pre-wrap">{e.text}</p>
+          </div>
+        </div>,
+      );
+    else if (e.kind === 'run')
       blocks.push(
         <div key={i} className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" aria-hidden />

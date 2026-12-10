@@ -9,6 +9,7 @@ import {
   type SandboxSettings,
   type SDKResultMessage,
 } from '@anthropic-ai/claude-agent-sdk';
+import { openQuery } from './turn-input.ts';
 import {
   contextStatus,
   contextWarning,
@@ -391,8 +392,10 @@ export class ClaudeAgentRunner implements ModelRunner {
 
     let result: SDKResultMessage | undefined;
     const activity: CallActivity = { assistantMessages: 0, toolCalls: 0 };
+    // With an inbox the prompt streams, so the person's messages can follow as further turns.
+    const stream = openQuery(this.options.query ?? query, request, options);
     try {
-      for await (const message of (this.options.query ?? query)({ prompt: request.prompt, options })) {
+      for await (const message of stream.run) {
         heard();
         if (message.type === 'assistant') {
           activity.assistantMessages++;
@@ -423,8 +426,13 @@ export class ClaudeAgentRunner implements ModelRunner {
         if (request.onEvent)
           for (const event of claudeMessageEvents(message as unknown as Record<string, unknown>))
             request.onEvent(event);
-        if (message.type === 'result') result = message;
-        else if (message.type === 'assistant' && this.options.onProgress) {
+        if (message.type === 'result') {
+          // Cost is cumulative across a streamed session's turns, so the latest result counts.
+          result = message;
+          // An interrupted turn leaves its tool calls without results; they are not stalls.
+          open.clear();
+          stream.turnEnded();
+        } else if (message.type === 'assistant' && this.options.onProgress) {
           for (const block of message.message.content) {
             if (block.type === 'tool_use' && block.name !== 'StructuredOutput')
               this.options.onProgress(describeToolUse(block.name, block.input));
@@ -435,6 +443,8 @@ export class ClaudeAgentRunner implements ModelRunner {
       // A stream error that names no other cause (a CLI crash, an unexpected exit) is `no-result`.
       const message = `model run failed: ${(error as Error).message}`;
       throw new ModelRunError(message, null, noResultUnlessKnown(message), activity);
+    } finally {
+      stream.close();
     }
     if (!result) throw new ModelRunError('model run ended without a result', null, 'no-result', activity);
     const extra = loop?.spentUsd ?? 0;

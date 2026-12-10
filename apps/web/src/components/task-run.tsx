@@ -546,7 +546,7 @@ export async function renderRun(
       mode="running"
       project={project}
       id={id}
-      reason="The factory is working. Stop the run, or ask for changes when it finishes."
+      reason="The agent is working. Message it here, or hold the square to stop the run."
     />
   ) : (
     (fallback ?? (

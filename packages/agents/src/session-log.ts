@@ -8,6 +8,7 @@ import type { AgentEvent } from '@factory/core';
 
 export type SessionEntry =
   | { at: string; kind: 'run'; text: string }
+  | { at: string; kind: 'user'; text: string }
   | { at: string; kind: 'text'; text: string; step?: string; sub?: boolean }
   | { at: string; kind: 'tool'; tool: string; input: string; call?: string; step?: string; sub?: boolean }
   | { at: string; kind: 'result'; ok: boolean; text: string; call?: string; sub?: boolean };
@@ -52,6 +53,10 @@ export class SessionLog {
   /** Marks where a run starts: the first run, or your reply that resumed it. */
   run(text: string, at = this.now()): void {
     this.push({ at, kind: 'run', text });
+  }
+  /** A message the person sent while the agent worked, where the agent received it. */
+  user(text: string, at = this.now()): void {
+    this.push({ at, kind: 'user', text });
   }
   event(event: AgentEvent, step?: string, at = this.now()): void {
     const sub = 'sub' in event && event.sub ? { sub: true } : {};

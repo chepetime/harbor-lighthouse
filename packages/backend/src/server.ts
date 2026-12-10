@@ -291,6 +291,16 @@ export async function startBackend(options: ServerOptions) {
         json: JSON.stringify(await service.chats.remove(jsonObject(request.json))),
       }),
       GetRunSession: async (request) => ({ json: JSON.stringify(await service.runSession(request)) }),
+      SendRunMessage: async (request) => ({
+        json: JSON.stringify(
+          await service.sendRunMessage({ ...jsonObject(request.json), project: request.project }),
+        ),
+      }),
+      RemoveRunMessage: async (request) => ({
+        json: JSON.stringify(
+          service.removeRunMessage({ ...jsonObject(request.json), project: request.project }),
+        ),
+      }),
       GetAgentStats: async (request) => ({
         json: JSON.stringify(await service.agentStats(jsonObject(request.json))),
       }),

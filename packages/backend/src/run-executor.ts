@@ -2,6 +2,7 @@
 // holds what is live about each run (abort controller, activity, session) for the service to read.
 import { dirname, join } from 'node:path';
 import type { Halt } from './model-gate.ts';
+import { RunMessages, type QueuedMessage } from './run-messages.ts';
 import {
   combineCleanup,
   Conflict,
@@ -19,11 +20,14 @@ import {
   type CallManifest,
   type ModelFailure,
   type ModelResult,
+  type ModelRun,
   type ModelRunner,
+  type TurnInbox,
   type ProviderSessionRef,
   type ForeignLocks,
   type TaskRecord,
   type UserSettings,
+  personMessage,
 } from '@factory/core';
 import type { DataStorage } from '@factory/adapters-data';
 import type { Driver } from '@factory/driver';
@@ -93,6 +97,8 @@ export interface RunExecutorDeps {
   receipt(project: string, id: string): Promise<unknown>;
   /** A slot is free again: an agent may take its next Todo task. */
   kick(): void;
+  /** The run ended with messages the agent never took: deliver them, e.g. as a reply. */
+  leftover?(project: string, id: string, runId: string): void;
   /** This backend's generation (`<root>/backend-generation`): the owner stamped on run records. */
   generation?: number;
 }
@@ -106,6 +112,8 @@ export class RunExecutor {
   readonly foreignLocks = new Map<string, ForeignLocks>();
   /** Aborts each running run's model calls and checks. */
   private readonly controllers = new Map<string, AbortController>();
+  /** What the person typed while a task's run worked, until its agent takes it. */
+  readonly messages = new RunMessages();
   /** What each executing run is doing now: current command and last output. */
   private readonly activities = new Map<string, RunActivity>();
   constructor(deps: RunExecutorDeps) {
@@ -153,11 +161,21 @@ export class RunExecutor {
     return this.activities.get(runId)?.snapshot();
   }
   /** A task's session: every agent message, tool call and result of its runs, live while one works. */
-  async session(project: string, id: string): Promise<{ entries: SessionEntry[]; live: boolean }> {
-    const live = this.sessionLogs.get(`${project}/${id}`);
+  async session(
+    project: string,
+    id: string,
+  ): Promise<{ entries: SessionEntry[]; live: boolean; queued: QueuedMessage[]; interruptible: boolean }> {
+    const key = `${project}/${id}`;
+    const live = this.sessionLogs.get(key);
+    const waiting = { queued: this.messages.queued(key), interruptible: this.messages.interruptible(key) };
     return live
-      ? { entries: live.entries, live: true }
-      : { entries: await this.readSession(project, id), live: false };
+      ? { entries: live.entries, live: true, ...waiting }
+      : { entries: await this.readSession(project, id), live: false, ...waiting };
+  }
+
+  /** Messages the run's agent never took go on, e.g. as a reply. */
+  private handOverLeftover({ project, id }: RunCommand, runId: string): void {
+    if (this.messages.queued(`${project}/${id}`).length) this.deps.leftover?.(project, id, runId);
   }
 
   /** Session logs of runs in progress, per `project/task id`. */
@@ -218,6 +236,9 @@ export class RunExecutor {
     const session = new SessionLog(await this.readSession(command.project, command.id).catch(() => []));
     session.run(command.action === 'revise' && command.note ? `You replied: ${command.note}` : record.label);
     this.sessionLogs.set(sessionKey, session);
+    const inbox = this.messages.inbox(sessionKey, (taken) => {
+      for (const m of taken) session.user(m.text);
+    });
     let savedAt = Date.now();
     const saveSession = () =>
       this.deps.storage
@@ -261,7 +282,7 @@ export class RunExecutor {
               const { model, refused } = checkModel(user, original.model);
               if (refused) throw new Conflict(refused);
               const request = {
-                ...original,
+                ...withInbox(original, inbox),
                 model,
                 systemPrompt: withUserRules(original.systemPrompt, user),
                 onEvent: (event: AgentEvent) => {
@@ -367,6 +388,21 @@ export class RunExecutor {
         // Evidence is closed by now: a lost fence here is only not written.
         await this.fenced(dir, record, expected, undefined);
       }
+      this.handOverLeftover(command, record.id);
     }
   }
+}
+
+/**
+ * The agent's turns read the person's messages: those already waiting join the prompt, later ones
+ * follow as further turns where the provider can take them. Other steps never see them.
+ */
+function withInbox(request: ModelRun, inbox: TurnInbox): ModelRun {
+  if (request.step !== 'agent') return request;
+  const waiting = inbox.take();
+  return {
+    ...request,
+    inbox,
+    ...(waiting.length ? { prompt: `${request.prompt}\n\n${personMessage(waiting)}` } : {}),
+  };
 }

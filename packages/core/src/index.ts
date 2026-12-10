@@ -11,6 +11,7 @@ export * from './team.ts';
 export * from './task-controls.ts';
 export * from './pull-requests.ts';
 export * from './task-manager-defaults.ts';
+export * from './person-message.ts';
 export * from './agents.ts';
 export * from './prices.ts';
 export * from './memory.ts';

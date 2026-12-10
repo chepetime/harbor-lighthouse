@@ -16,6 +16,12 @@ import {
   tendPullRequestsNow,
 } from '@/lib/factory';
 import { startProfileCheck } from '@/lib/profile-check';
+import {
+  removeRunMessageRun,
+  sendRunMessageRun,
+  type QueuedMessage,
+  type SendReply,
+} from '@/lib/run-session';
 import { saveAssignment } from '@/lib/team';
 import {
   createReviewTicketRun,
@@ -101,6 +107,33 @@ export async function addProject(_prev: ActionState, form: FormData): Promise<Ac
   const added = await registerProject(form);
   if ('error' in added) return added;
   redirect(`/projects/${added.name}/tasks/new`);
+}
+
+/** Sends a message to the task's working agent: queued, or now by ending its current step. */
+export async function sendRunMessage(
+  project: string,
+  id: string,
+  text: string,
+  now: boolean,
+): Promise<{ error?: string; reply?: SendReply }> {
+  if (!isProjectName(project) || !isTaskId(id)) return { error: 'Invalid task.' };
+  if (!text.trim()) return { error: 'Write a message first.' };
+  const sent = await sendRunMessageRun(project, id, text, now);
+  if (!sent.ok) return { error: sent.error };
+  // A reply started a new run: the page's stage and actions change with it.
+  if (sent.value.delivery === 'replied') revalidatePath(`/projects/${project}/tasks/${id}`);
+  return { reply: sent.value };
+}
+
+/** Takes back a queued message the agent has not received. */
+export async function removeRunMessage(
+  project: string,
+  id: string,
+  message: string,
+): Promise<{ error?: string; queued?: QueuedMessage[] }> {
+  if (!isProjectName(project) || !isTaskId(id)) return { error: 'Invalid task.' };
+  const removed = await removeRunMessageRun(project, id, message);
+  return removed.ok ? { queued: removed.value } : { error: removed.error };
 }
 
 /** Unregisters the project and deletes the factory's records for it; the repository stays. */
