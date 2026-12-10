@@ -3,9 +3,10 @@
 // (`cp -cR`), then runs a frozen offline install to fix links. Falls back to a normal frozen
 // install off macOS, when the lockfiles differ, or when the source has no node_modules.
 // Usage: node scripts/seed-node-modules.mjs [worktree=cwd] [source=main checkout]
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { main, reporter } from './lib/script-run.mjs';
 
 const LOCK = 'pnpm-lock.yaml';
 
@@ -31,37 +32,46 @@ export function cloneBlocker(worktree, source, platform = process.platform) {
   return undefined;
 }
 
-function pnpm(cwd, ...args) {
-  return spawnSync('pnpm', ['install', '--frozen-lockfile', ...args], { cwd, stdio: 'inherit' }).status === 0;
-}
+const pnpm = (r, cwd, ...args) =>
+  r.run(
+    `pnpm install --frozen-lockfile ${args.join(' ')}`.trim(),
+    'pnpm',
+    ['install', '--frozen-lockfile', ...args],
+    {
+      cwd,
+      allowFailure: true,
+    },
+  ) === 0;
 
 /** Clones what it can and installs. Returns 'cloned' or 'installed'; throws when install fails. */
-export function seedNodeModules(worktree, source) {
+export function seedNodeModules(worktree, source, r = reporter('seed', { quiet: false })) {
   const blocker = cloneBlocker(worktree, source);
   if (blocker) {
-    console.error(`seed: ${blocker}; running a normal install`);
-    if (!pnpm(worktree)) throw new Error('pnpm install --frozen-lockfile failed');
+    r.info(`seed: ${blocker}; running a normal install`);
+    if (!pnpm(r, worktree)) throw new Error('pnpm install --frozen-lockfile failed');
     return 'installed';
   }
   try {
     for (const dir of moduleDirs(source)) {
-      execFileSync('cp', ['-cR', join(source, dir, 'node_modules'), join(worktree, dir, 'node_modules')], {
-        stdio: 'inherit',
-      });
+      r.run(`clone ${dir}/node_modules`, 'cp', [
+        '-cR',
+        join(source, dir, 'node_modules'),
+        join(worktree, dir, 'node_modules'),
+      ]);
     }
   } catch (error) {
-    console.error(`seed: clone failed (${error.message}); running a normal install`);
-    if (!pnpm(worktree)) throw new Error('pnpm install --frozen-lockfile failed');
+    r.info(`seed: clone failed (${error.message}); running a normal install`);
+    if (!pnpm(r, worktree)) throw new Error('pnpm install --frozen-lockfile failed');
     return 'installed';
   }
   // The clone matches the lockfile, so offline is enough; go online only if the store lacks something.
-  if (!pnpm(worktree, '--offline') && !pnpm(worktree))
+  if (!pnpm(r, worktree, '--offline') && !pnpm(r, worktree))
     throw new Error('pnpm install --frozen-lockfile failed');
   return 'cloned';
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  try {
+  await main('seed', (r) => {
     const worktree = resolve(process.argv[2] ?? process.cwd());
     const source =
       process.argv[3] ??
@@ -72,10 +82,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         ),
       );
     const started = Date.now();
-    const how = seedNodeModules(worktree, resolve(source));
-    console.log(`seed: ${how} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
-  } catch (error) {
-    console.error(`seed: ${error.message}`);
-    process.exitCode = 1;
-  }
+    const how = seedNodeModules(worktree, resolve(source), r);
+    r.info(`seed: ${how} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+  });
 }

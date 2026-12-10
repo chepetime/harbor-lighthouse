@@ -113,6 +113,36 @@ test('post-commit records failed for a broken commit and checks the commit tree,
   assert.equal(git('worktree', 'list').split('\n').length, 1);
 });
 
+test('post-commit runs the check without the commit identity git exports to hooks', () => {
+  const { dir, git } = repo();
+  const root = mkdtempSync(join(tmpdir(), 'factory-root-'));
+  writeFileSync(
+    join(dir, 'check.mjs'),
+    "process.exit(Object.keys(process.env).some((name) => name.startsWith('GIT_')) ? 1 : 0);\n",
+  );
+  git('add', '.');
+  git('commit', '-m', 'check', '--no-verify');
+  const result = spawnSync(process.execPath, [join(scripts, 'run-post-commit.mjs'), '--foreground'], {
+    cwd: dir,
+    env: {
+      ...cleanEnv,
+      GIT_AUTHOR_NAME: 'Someone Else',
+      GIT_AUTHOR_EMAIL: 'someone@example.com',
+      GIT_AUTHOR_DATE: '@0 +0000',
+      FACTORY_ROOT: root,
+      FACTORY_MAIN_CHECK_NO_INSTALL: '1',
+      FACTORY_MAIN_CHECK_COMMAND: 'node check.mjs',
+    },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const [record] = readFileSync(join(root, 'logs', 'main-checks.jsonl'), 'utf8')
+    .trim()
+    .split('\n')
+    .map(JSON.parse);
+  assert.equal(record.outcome, 'passed');
+});
+
 test('post-commit does nothing off main', () => {
   const { dir, git } = repo();
   const root = mkdtempSync(join(tmpdir(), 'factory-root-'));
@@ -134,9 +164,11 @@ test('setup sets core.hooksPath and a second run is safe', () => {
   mkdirSync(join(dir, 'scripts'));
   mkdirSync(join(dir, 'bin'));
   copyFileSync(join(scripts, 'setup.mjs'), join(dir, 'scripts', 'setup.mjs'));
+  cpSync(join(scripts, 'lib'), join(dir, 'scripts', 'lib'), { recursive: true });
   cpSync(join(scripts, 'git-hooks'), join(dir, 'scripts', 'git-hooks'), { recursive: true });
   writeFileSync(join(dir, 'bin', 'factory'), '#!/bin/sh\n');
-  const env = { ...cleanEnv, FACTORY_BIN_DIR: join(mkdtempSync(join(tmpdir(), 'factory-bin-')), 'bin') };
+  const scratch = mkdtempSync(join(tmpdir(), 'factory-bin-'));
+  const env = { ...cleanEnv, FACTORY_BIN_DIR: join(scratch, 'bin'), FACTORY_ROOT: join(scratch, 'data') };
   const setup = () =>
     spawnSync(process.execPath, [join(dir, 'scripts', 'setup.mjs'), '--no-install', '--no-doctor'], {
       cwd: dir,

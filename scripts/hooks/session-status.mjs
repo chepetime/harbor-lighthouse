@@ -65,7 +65,24 @@ try {
 } catch {
   lines.push('Last main check: none recorded (the post-commit hook writes logs/main-checks.jsonl).');
 }
-lines.push(
-  `Tools: pnpm restart [--dry-run] · pnpm shot <path> · pnpm factory paths|issue show|review diagnose|spans · see docs/harnes/RECIPES.md`,
-);
+// Script failures of the last day (written by scripts/lib/script-run.mjs), so they get acted on.
+try {
+  const file = `${process.env.FACTORY_ROOT ?? `${homedir()}/.local/share/factory`}/logs/script-failures.jsonl`;
+  const since = Date.now() - 24 * 60 * 60 * 1000;
+  const recent = readFileSync(file, 'utf8')
+    .trim()
+    .split('\n')
+    .slice(-200)
+    .map((line) => JSON.parse(line))
+    .filter((f) => Date.parse(f.at) >= since);
+  if (recent.length) {
+    const last = recent.at(-1);
+    lines.push(
+      `Script failures (24h): ${recent.length}; last: ${last.script} at ${last.at}` +
+        (last.log ? `, log ${last.log}` : ''),
+    );
+  }
+} catch {
+  // No failures recorded yet.
+}
 process.stdout.write(`${lines.join('\n')}\n`);

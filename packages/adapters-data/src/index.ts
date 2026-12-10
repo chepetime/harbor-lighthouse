@@ -418,6 +418,25 @@ class PgProjects extends fs.ProjectStore {
     if (!row) throw new fs.FactoryError(`project record not found: ${name}`);
     return Project.parse(row.data);
   }
+  /** Tasks go before the project row: factory_tasks references it without ON DELETE CASCADE. */
+  override async remove(name: string): Promise<void> {
+    await this.read(name);
+    const prefix = `${this.storage.key(join(this.storage.root, name))}/`;
+    const client = await this.storage.pool!.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM factory_tasks WHERE project=$1', [name]);
+      await client.query('DELETE FROM factory_documents WHERE starts_with(path, $1)', [prefix]);
+      await client.query('DELETE FROM factory_projects WHERE name=$1', [name]);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+    await rm(join(this.storage.root, name), { recursive: true, force: true });
+  }
   override async list(): Promise<Project[]> {
     await this.storage.init();
     return (await this.storage.pool!.query('SELECT data FROM factory_projects ORDER BY name')).rows.map(

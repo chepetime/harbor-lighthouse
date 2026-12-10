@@ -29,7 +29,7 @@ The second pass (2026-11-25) applies the same decision to code added after the f
 - [Storage](state-machines/storage.md): Storage mode, persistence, artifact writer, migration and data services.
 - [Task page](state-machines/task-page.md): Task detail, run controls, live run, details panel and issue editor.
 - [Other UI state](state-machines/ui.md): Forms, member assignment, team view, resources, sidebar, health and demos.
-- [Agent action discovery](state-machines/action-discovery.md): `factory task actions`, `GetTaskControls` and `GetFeature` actions.
+- [Agent action discovery](state-machines/action-discovery.md): `harbor task actions`, `GetTaskControls` and `GetFeature` actions.
 
 ## Separate progress, ownership and actions
 

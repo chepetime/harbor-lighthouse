@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { test, type TestContext } from 'node:test';
 import { promisify } from 'node:util';
 import { execFile, execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { ProjectStore } from '@factory/adapters-fs';
@@ -543,6 +543,35 @@ test('AddProject registers a repository and rejects invalid or duplicate registr
   await assert.rejects(
     backendCall('AddProject', { name: 'missing', repo: join(repo, 'nope') }),
     /not an existing directory/,
+  );
+});
+
+test('RemoveProject deletes the factory records, keeps the repository, and works once it is gone', async (t) => {
+  const { root } = await fixture(t);
+  const base = await mkdtemp(join(tmpdir(), 'factory-removed-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const kept = join(base, 'kept');
+  const gone = join(base, 'gone');
+  await mkdir(kept);
+  await mkdir(gone);
+  await writeFile(join(kept, 'README.md'), '# kept\n');
+  await backendCall('AddProject', { name: 'kept', repo: kept });
+  await backendCall('AddProject', { name: 'gone', repo: gone });
+  await rm(gone, { recursive: true });
+
+  assert.equal((await backendCall('RemoveProject', { project: 'gone', id: '' })).text, 'Removed');
+  assert.equal((await backendCall('RemoveProject', { project: 'kept', id: '' })).text, 'Removed');
+  assert.deepEqual(
+    JSON.parse((await backendCall('ListProjects', {})).json).map((p: { name: string }) => p.name),
+    ['demo'],
+  );
+  await assert.rejects(readFile(join(root, 'kept', 'project.json')), { code: 'ENOENT' });
+  await assert.rejects(readFile(join(root, 'kept', 'profile.yaml')), { code: 'ENOENT' });
+  assert.deepEqual(await readdir(kept), ['README.md'], 'the repository is not touched');
+  await assert.rejects(backendCall('RemoveProject', { project: 'kept', id: '' }), /not found|no such file/i);
+  await assert.rejects(
+    backendCall('RemoveProject', { project: '../escape', id: '' }),
+    (error: unknown) => (error as { code: number }).code === 3,
   );
 });
 

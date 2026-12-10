@@ -381,6 +381,38 @@ test(
 );
 
 test(
+  'Postgres project removal deletes its tasks and documents and leaves other projects',
+  { skip: !enabled },
+  async (t) => {
+    const { storage, root } = await setup(t);
+    await storage.projects.add('demo', root);
+    await storage.projects.add('other', root);
+    const task = await storage.tasks.create('demo', root, 'do work', new Date().toISOString());
+    const kept = await storage.tasks.create('other', root, 'keep me', new Date().toISOString());
+    const demoDoc = join(root, 'demo', 'settings.json');
+    const otherDoc = join(root, 'other', 'settings.json');
+    await storage.writeDocuments([
+      [demoDoc, { display_name: 'Demo' }],
+      [join(root, 'demo', 'tasks', task.id, 'runs', 'r1', 'run.json'), { state: 'done' }],
+      [otherDoc, { display_name: 'Other' }],
+    ]);
+    await storage.projects.remove('demo');
+    assert.deepEqual(
+      (await storage.projects.list()).map((p) => p.name),
+      ['other'],
+    );
+    assert.deepEqual(await storage.tasks.list('demo'), []);
+    await assert.rejects(storage.readDocument(demoDoc), { code: 'ENOENT' });
+    assert.deepEqual(await storage.readDocument(otherDoc), { display_name: 'Other' });
+    assert.deepEqual(
+      (await storage.tasks.list('other')).map((x) => x.id),
+      [kept.id],
+    );
+    await assert.rejects(storage.projects.remove('demo'), /not found/);
+  },
+);
+
+test(
   'Postgres compare-and-set lets only one of two writers with the same generation win',
   {
     skip: !enabled,

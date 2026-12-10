@@ -1,7 +1,7 @@
 // An evidence receipt: what a task's change is proven to do at one commit, and what is not proven.
 // Principle 4 (progress requires evidence) as a record. Claims come only from evidence the task
 // recorded for that exact commit; anything else is `not-proven`, never assumed. The backend signs
-// the receipt, and `factory receipt verify` checks it again.
+// the receipt, and `harbor receipt verify` checks it again.
 import { z } from 'zod';
 import { blockingFindings } from './domain.ts';
 import type { TaskRecord } from './schemas.ts';
@@ -213,6 +213,6 @@ export function receiptMarkdown(claims: readonly ReceiptClaim[], digest?: string
   for (const status of order)
     for (const c of claims.filter((x) => x.status === status))
       lines.push(`- **${mark[status]}** ${c.statement}. ${c.evidence}`);
-  if (digest) lines.push('', `Receipt digest: \`${digest}\` (\`factory receipt verify\`).`);
+  if (digest) lines.push('', `Receipt digest: \`${digest}\` (\`harbor receipt verify\`).`);
   return lines.join('\n');
 }

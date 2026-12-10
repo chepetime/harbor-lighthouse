@@ -11,6 +11,7 @@ import {
   executeTask,
   isProjectName,
   isTaskId,
+  removeProjectRequest,
   startTask,
   tendPullRequestsNow,
 } from '@/lib/factory';
@@ -80,7 +81,8 @@ function refresh(project: string, id?: string) {
   if (id) revalidatePath(`/projects/${project}/tasks/${id}`);
 }
 
-export async function addProject(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** Registers the project and remembers it; the project's name, or why it was refused. */
+async function registerProject(form: FormData): Promise<{ name: string } | { error: string }> {
   const name = field(form, 'name');
   const repo = field(form, 'repo');
   if (!isProjectName(name))
@@ -91,7 +93,31 @@ export async function addProject(_prev: ActionState, form: FormData): Promise<Ac
   // The server-rendered home opens the remembered project; make that the new one.
   (await cookies()).set('factory.lastProject', name, { path: '/', maxAge: 31_536_000, sameSite: 'lax' });
   revalidatePath('/', 'layout');
-  redirect(`/projects/${name}/tasks/new`);
+  return { name };
+}
+
+export async function addProject(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const added = await registerProject(form);
+  if ('error' in added) return added;
+  redirect(`/projects/${added.name}/tasks/new`);
+}
+
+/** Unregisters the project and deletes the factory's records for it; the repository stays. */
+export async function removeProject(project: string): Promise<ActionState> {
+  if (!isProjectName(project)) return { error: 'Invalid project.' };
+  const removed = await removeProjectRequest(project);
+  if (!removed.ok) return { error: removed.error };
+  const jar = await cookies();
+  if (jar.get('factory.lastProject')?.value === project) jar.delete('factory.lastProject');
+  revalidatePath('/', 'layout');
+  redirect('/');
+}
+
+/** Adds a project from the first-run guide, which goes on to review the profile drafted for it. */
+export async function addProjectFromGuide(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const added = await registerProject(form);
+  if ('error' in added) return added;
+  redirect(`/welcome?project=${added.name}`);
 }
 
 export async function submitTask(_prev: ActionState, form: FormData): Promise<ActionState> {

@@ -11,3 +11,6 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/react@4.0.187'
   - ai@7.0.182
   - effect@4.1.6
+permissions:
+  ai:
+    skills: false

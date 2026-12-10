@@ -184,6 +184,9 @@ function useIssues(project: string | undefined, pathname: string) {
   return { state, refresh };
 }
 
+/** Pages drawn on the homepage scene, with no sidebar: the project cards and the first-run guide. */
+const HOME_PATHS = new Set(['/', '/welcome']);
+
 export function AppShell({ children }: { children: ReactNode }) {
   const params = useParams<{ project?: string; id?: string }>();
   const pathname = usePathname();
@@ -191,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const projects = useProjects(pathname);
   // Task chat screens own their columns and scrolling.
   // The homepage spans every project, so it has no sidebar; user settings have their own.
-  const home = pathname === '/';
+  const home = HOME_PATHS.has(pathname);
   const user = pathname === '/user' || pathname.startsWith('/user/');
   // Workspace settings span every project too.
   const global = home || pathname === '/settings' || pathname.startsWith('/settings/');

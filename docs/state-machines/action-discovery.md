@@ -5,7 +5,7 @@ Part of [the state-machine index](../state-machines.md).
 With the backend running:
 
 ```sh
-factory task actions --project demo --id "$TASK_ID"
+harbor task actions --project demo --id "$TASK_ID"
 curl "http://localhost:3000/api/projects/demo/tasks/$TASK_ID/state"
 ```
 

@@ -1,7 +1,7 @@
 'use client';
 // Registers a local repository as a project. The name follows the folder name until you edit it.
 import { useActionState, useId, useState } from 'react';
-import { addProject, type ActionState } from '@/app/actions';
+import type { ActionState } from '@/app/actions';
 import { Button } from '@factory/ui/components/button';
 import { Input } from '@factory/ui/components/input';
 import { Label } from '@factory/ui/components/label';
@@ -12,10 +12,11 @@ export function suggestName(repo: string): string {
   return folder.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+/** `action` is `addProject`, or the guide's variant; passed in so the form renders without the server. */
 export function AddProjectForm({
-  action = addProject,
+  action,
 }: {
-  action?: (prev: ActionState, form: FormData) => Promise<ActionState>;
+  action: (prev: ActionState, form: FormData) => Promise<ActionState>;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [repo, setRepo] = useState('');

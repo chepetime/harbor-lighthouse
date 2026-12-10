@@ -1,4 +1,4 @@
-# The loop `factory task run` follows. The validator rejects code loops without these gates.
+# The loop `harbor task run` follows. The validator rejects code loops without these gates.
 name: code
 produces_code: true
 entries:

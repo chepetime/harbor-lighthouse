@@ -231,7 +231,7 @@ export async function verifyTaskReceipt(
   try {
     raw = await storage.readDocument(join(taskDir(storage, project, id), 'receipt.json'));
   } catch {
-    return { ok: false, lines: ['FAIL  the task has no receipt; run `factory receipt issue` first'] };
+    return { ok: false, lines: ['FAIL  the task has no receipt; run `harbor receipt issue` first'] };
   }
   const { publicKey } = await new ReceiptKeys(root).load();
   return checkReceipt(raw, { ...options, trustedKey: publicKey });

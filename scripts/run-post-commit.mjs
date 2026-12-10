@@ -24,8 +24,9 @@ import { fileURLToPath } from 'node:url';
 
 const STALE_MS = 3 * 60 * 60 * 1000;
 const env = { ...process.env };
-// Inside a hook these point at the committing repo and break `git worktree add` (Little Buddy lesson).
-for (const name of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE', 'GIT_PREFIX']) delete env[name];
+// A hook inherits the commit's GIT_* variables: GIT_DIR and friends point at the committing repo
+// and break `git worktree add`, and GIT_AUTHOR_* overrides the identity of any repo a test creates.
+for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
 
 const git = (cwd, ...args) =>
   execFileSync('git', args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -132,7 +133,8 @@ function checkCommit(top, sha, results) {
     mkdirSync(worktrees, { recursive: true });
     git(top, 'worktree', 'add', '--detach', dir, sha);
     const stdio = ['ignore', out, out];
-    const childEnv = { ...env, MAIN_CHECK_SHA: sha, MAIN_CHECK_BASE: base };
+    // Verbose: the failed step is read back from this log's `==> ` lines.
+    const childEnv = { ...env, MAIN_CHECK_SHA: sha, MAIN_CHECK_BASE: base, HARBOR_VERBOSE: '1' };
     let status = 0;
     if (process.env.FACTORY_MAIN_CHECK_NO_INSTALL !== '1') {
       const install = spawnSync('pnpm', ['install', '--frozen-lockfile', '--offline'], {

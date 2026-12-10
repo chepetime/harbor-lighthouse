@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { projectAccent } from '@factory/core';
-import { AddProjectForm } from '@/components/add-project-form';
-import { HomePanel, HomeScene, ProjectCards, type HomeCard } from '@/components/home-projects';
+import { HomePanel } from '@/components/home-panel';
+import { HomeScene, ProjectCards, type HomeCard } from '@/components/home-projects';
+import { OnboardingPage, type OnboardingSearch } from '@/components/onboarding-page';
 import { listProjects, listTasks, type ProjectSummary } from '@/lib/factory';
 import { listIssues } from '@/lib/issues';
 import { profileStatus, type ProfileStatus } from '@/lib/settings';
@@ -54,8 +55,8 @@ function toHomeCard({ project, stats, profile, missing }: Card): HomeCard {
   };
 }
 
-/** The app homepage: every registered project as a card, on dithered waves on black. */
-export default async function Home() {
+/** The app homepage: every registered project as a card, on dithered waves on black; the first-run guide before any. */
+export default async function Home({ searchParams }: { searchParams: Promise<OnboardingSearch> }) {
   const projects = await listProjects();
   if (!projects.ok)
     return (
@@ -65,16 +66,7 @@ export default async function Home() {
         </HomePanel>
       </HomeScene>
     );
-  if (projects.value.length === 0)
-    return (
-      <HomeScene>
-        <HomePanel className="mx-auto mt-[10vh] w-full max-w-xl">
-          <h2 className="text-lg font-semibold">No projects yet</h2>
-          <p className="mt-1 mb-6 text-sm text-muted-foreground">Add a local repository to start.</p>
-          <AddProjectForm />
-        </HomePanel>
-      </HomeScene>
-    );
+  if (projects.value.length === 0) return <OnboardingPage base="/" search={await searchParams} />;
   const cards = await Promise.all(projects.value.map(loadCard));
   return (
     <HomeScene>

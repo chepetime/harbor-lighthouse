@@ -1,4 +1,4 @@
-// Shared foreground lifecycle for `factory serve` and `pnpm backend`.
+// Shared foreground lifecycle for `harbor serve` and `pnpm backend`.
 import { startBackend } from './server.ts';
 export async function serveBackend(
   root: string,

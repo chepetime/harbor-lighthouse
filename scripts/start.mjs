@@ -13,6 +13,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dataRoot } from '../packages/adapters-fs/src/index.ts';
 import { hostAgentSession } from '../packages/core/src/agent-env.ts';
+import { startDocker } from './lib/docker.mjs';
+import { reporter } from './lib/script-run.mjs';
 
 const repo = dirname(dirname(fileURLToPath(import.meta.url)));
 const root = dataRoot();
@@ -51,22 +53,6 @@ function alive(pid) {
   }
 }
 
-const dockerUp = () => spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0;
-
-async function startDocker() {
-  if (dockerUp()) return;
-  if (process.platform !== 'darwin') throw new Error('Docker is not running. Start it, then run this again.');
-  const app = ['OrbStack', 'Docker'].find((name) => spawnSync('open', ['-a', name]).status === 0);
-  if (!app)
-    throw new Error('Docker is not running, and neither OrbStack nor Docker Desktop could be opened.');
-  console.log(`Starting ${app}…`);
-  for (let i = 0; i < 120; i++) {
-    if (dockerUp()) return;
-    await new Promise((done) => setTimeout(done, 1000));
-  }
-  throw new Error(`${app} did not start within 120 s.`);
-}
-
 function run(script, args) {
   const result = spawnSync(process.execPath, [join(repo, 'scripts', script), ...args], {
     cwd: repo,
@@ -89,18 +75,18 @@ if (hostAgentSession(process.env) && !process.argv.includes(ACCEPT_AGENT_SESSION
   process.exit(1);
 }
 
-clearStaleLock();
-// Without storage.json the backend uses file mode and needs no data services.
-if (existsSync(join(root, 'storage.json'))) {
-  // data.mjs up generates new credentials when this file is missing, and Compose then recreates the
-  // shared containers with them. Only the checkout that created the services may start them.
-  if (!existsSync(join(repo, '.factory-data.env')))
-    throw new Error(
-      `Storage is configured in ${root}, but this checkout has no .factory-data.env. ` +
-        'Run this from the checkout that owns the data services.',
-    );
-  await startDocker();
-  run('data.mjs', ['up']);
+// A person starts the stack from a terminal, so its output stays visible; failures are still recorded.
+const report = reporter('start', { quiet: false });
+try {
+  clearStaleLock();
+  // Without storage.json the backend uses file mode and needs no data services.
+  if (existsSync(join(root, 'storage.json'))) {
+    await startDocker(report.info);
+    run('data.mjs', ['up']);
+  }
+} catch (error) {
+  report.fail(error);
+  process.exit(1);
 }
 
 const web = spawn(process.execPath, [join(repo, 'scripts', 'web.mjs'), ...passThrough], {

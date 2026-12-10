@@ -11,7 +11,6 @@ import { ReflectiveCard } from '@/components/backdrops/reflective-card';
 import { HomeBackground } from '@/components/home-background';
 import { LocalTime } from '@/components/local-time';
 import type { ProjectStats } from '@/lib/workspace-home';
-import { cn } from '@factory/ui/lib/utils';
 
 /** One project's card data, read on the server. */
 export interface HomeCard {
@@ -37,15 +36,6 @@ export function HomeScene({ children }: { children: ReactNode }) {
         {/* Centered in the window while it fits; it scrolls from the top when it does not. */}
         <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-6 py-8">{children}</div>
       </div>
-    </div>
-  );
-}
-
-/** A plain panel for text on the background, such as the empty and error states. */
-export function HomePanel({ className, children }: { className?: string; children: ReactNode }) {
-  return (
-    <div className={cn('rounded-xl border bg-background/90 p-6 shadow-sm backdrop-blur-sm', className)}>
-      {children}
     </div>
   );
 }

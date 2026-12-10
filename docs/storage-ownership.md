@@ -30,7 +30,7 @@ Some entities are always host files, also in Postgres mode. A Postgres dump alon
 | Pickup state (retry waits, unrouted tasks) | `.workspace/pickup.json` | document store | `AgentPickup` (writes one after another) | yes |
 | User settings | `user-settings.json` | document store | the user settings service | yes |
 | Inbox dismissals | `inbox/dismissed.json` | document store | the inbox | optional |
-| Storage configuration | `storage.json`, `.factory-data.env` | host files | the person who configures storage | **yes, privately** |
+| Storage configuration | `storage.json`, `.harbor-data.env` | host files | the person who configures storage | **yes, privately** |
 | Server logs | `logs/<instance>.jsonl` | host files | the running backend | optional |
 
 These are runtime files, not part of a backup. The backend creates them again:
@@ -50,7 +50,7 @@ Repositories and task worktrees live outside `FACTORY_ROOT`. Back them up with G
 **Postgres mode.** Stop the backend. Back up these together, from the same point in time:
 
 1. The Postgres dump and the S3 artifact objects ([Docker storage](docker-storage.md#persistence-and-backups)).
-2. The host-only files under `FACTORY_ROOT`: `receipt-key/`, every `<project>/profile.yaml`, `<project>/features/`, `<project>/memory/`, `<project>/reviews/`, `storage.json` and `.factory-data.env`.
+2. The host-only files under `FACTORY_ROOT`: `receipt-key/`, every `<project>/profile.yaml`, `<project>/features/`, `<project>/memory/`, `<project>/reviews/`, `storage.json` and `.harbor-data.env`.
 
 Restore in this order: the storage configuration, then Postgres and S3, then the host-only files, then the repositories. Then start the backend. Recovery settles runs that were queued or running ([Interruption and recovery](local-backend.md#interruption-and-recovery)).
 

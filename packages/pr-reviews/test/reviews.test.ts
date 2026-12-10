@@ -11,12 +11,12 @@ import { ProjectSettings, type ModelRunner } from '@factory/core';
 import {
   AUTOMATED_TURN_DENY,
   ReviewService,
-  SKILL_DIR,
   defaultReviewDeps,
   reviewWorktree,
   type AgentTurn,
   type ReviewDeps,
 } from '../src/reviews.ts';
+import { SKILL_DIR } from '../src/review-config.ts';
 import { MAX_AGENTS } from '@factory/dispatcher';
 
 const node = (number: number, branch: string) => ({
