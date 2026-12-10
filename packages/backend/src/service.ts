@@ -70,6 +70,7 @@ import * as recovery from './service-recovery.ts';
 import * as inbox from './service-inbox.ts';
 import * as stats from './service-stats.ts';
 import * as projects from './service-projects.ts';
+import { processesIn, type RunProcess } from './run-processes.ts';
 
 /** A moved BackendService method's parameters after the service itself. */
 type Rest<F> = F extends (s: BackendService, ...rest: infer R) => unknown ? R : never;
@@ -126,10 +127,18 @@ export class BackendService {
   readonly chats: ChatService;
   /** Starts Todo tasks assigned to free agents. The server starts it; tests call `tick`. */
   readonly pickup: AgentPickup;
-  /** A task's session: every agent message, tool call and result of its runs, live while one works. */
-  async runSession(raw: unknown): Promise<{ entries: SessionEntry[]; live: boolean }> {
+  /**
+   * A task's session: every agent message, tool call and result of its runs, live while one works,
+   * with the commands running in its worktree then.
+   */
+  async runSession(
+    raw: unknown,
+  ): Promise<{ entries: SessionEntry[]; live: boolean; processes?: RunProcess[] }> {
     const { project, id } = z.object({ project: ProjectName, id: TaskId }).parse(raw);
-    return this.executor.session(project, id);
+    const session = await this.executor.session(project, id);
+    if (!session.live) return session;
+    const tree = (await this.tasks.read(project, id).catch(() => undefined))?.worktree?.path;
+    return tree ? { ...session, processes: await processesIn(tree) } : session;
   }
   /** Why a turn queued for the task has not started; undefined when none waits. */
   isWaiting(project: string, id: string): QueueWait | undefined {

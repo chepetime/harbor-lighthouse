@@ -1,13 +1,14 @@
 'use client';
 // A run's whole session, like a terminal transcript: the agent's messages, each tool call with its
 // input, and the result under it. Polls while the run works and follows the bottom.
-import { ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AgentAvatar } from '@/components/agent-avatar';
 import { CallChip, iconForTool } from '@factory/ui/components/call-chip';
 import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
+import { NowRunning, type NowProcess } from '@/components/now-running';
 import type { TaskRecord } from '@factory/core';
 import { cn } from '@factory/ui/lib/utils';
 
@@ -16,7 +17,7 @@ type Entry =
   | { at: string; kind: 'text'; text: string; step?: string; sub?: boolean }
   | { at: string; kind: 'tool'; tool: string; input: string; call?: string; step?: string; sub?: boolean }
   | { at: string; kind: 'result'; ok: boolean; text: string; call?: string; sub?: boolean };
-type Session = { entries: Entry[]; live: boolean };
+type Session = { entries: Entry[]; live: boolean; processes?: NowProcess[] };
 
 const POLL_MS = 1500;
 
@@ -53,6 +54,7 @@ function ToolCall({
             name={toolName(tool.tool)}
             argument={tool.input}
             status={running ? 'running' : result?.ok === false ? 'error' : 'done'}
+            {...(running ? { startedAt: Date.parse(tool.at) } : {})}
             {...(Number.isFinite(took) && took >= 0 ? { durationMs: took } : {})}
             size={24}
             radius={6}
@@ -117,6 +119,7 @@ export function RunSessionView({
 }) {
   const router = useRouter();
   const [session, setSession] = useState(initial);
+  const [polledAt, setPolledAt] = useState(() => Date.now());
   const end = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
@@ -131,6 +134,7 @@ export function RunSessionView({
       if (!alive || !res?.ok) return;
       const next = (await res.json()) as Session;
       setSession(next);
+      setPolledAt(Date.now());
       // The run ended: reload the page so stage, actions and the reply box catch up.
       if (!next.live) router.refresh();
     }, POLL_MS);
@@ -226,9 +230,12 @@ export function RunSessionView({
         </p>
       )}
       {session.live && (
-        <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-          <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden /> {author.name} is working
-        </p>
+        <NowRunning
+          entries={session.entries}
+          {...(session.processes ? { processes: session.processes } : {})}
+          author={author.name}
+          polledAt={polledAt}
+        />
       )}
       <div ref={end} />
     </div>

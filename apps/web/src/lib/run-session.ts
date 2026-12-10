@@ -32,7 +32,19 @@ const Entry = z.discriminatedUnion('kind', [
   }),
 ]);
 export type SessionEntry = z.infer<typeof Entry>;
-const Session = z.object({ entries: z.array(Entry), live: z.boolean() });
+const RunProcess = z.object({
+  pid: z.number(),
+  elapsed_s: z.number(),
+  command: z.string(),
+  depth: z.number(),
+});
+export type RunProcess = z.infer<typeof RunProcess>;
+const Session = z.object({
+  entries: z.array(Entry),
+  live: z.boolean(),
+  /** While live: the commands running in the run's worktree. */
+  processes: z.array(RunProcess).optional(),
+});
 export type RunSession = z.infer<typeof Session>;
 
 export async function readRunSession(project: string, id: string): Promise<Result<RunSession>> {
