@@ -4,6 +4,7 @@
 - Run affected validation: `node scripts/ci-run.mjs origin/main HEAD`. Add `--part=node|web-check|web-build` to run one CI job's part.
 - Validate the selector: `node --test scripts/ci-plan.test.mjs`.
 - Validate the ratchets: `node --test scripts/file-size-ratchet.test.mjs scripts/complexity-ratchet.test.mjs scripts/comment-check.test.mjs` (`pnpm test` does not run `scripts/*.test.mjs`).
+- Validate the factory tree: `pnpm check:factory` (also part of `pnpm lint`); its tests: `node --test scripts/factory-spec.test.mjs`.
 
 ## File-size ratchet
 

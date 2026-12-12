@@ -20,3 +20,6 @@ floorplan/
 
 # Archeture writes the architecture blocks, outline, and generated graph.
 .archeture/
+
+# Vendored Open Factory Spec schemas stay identical to upstream.
+vendor/open-factory-spec/

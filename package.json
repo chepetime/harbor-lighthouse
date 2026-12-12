@@ -16,9 +16,10 @@
     "factory": "node apps/cli/src/main.ts",
     "test": "node --test --test-timeout=120000 --test-reporter=spec \"packages/*/test/**/*.test.ts\" \"apps/cli/test/**/*.test.ts\" \"tests/repo/**/*.test.ts\" && pnpm --filter @factory/web test",
     "typecheck": "tsc --noEmit --pretty false && pnpm --filter @factory/web typecheck && pnpm --filter @factory/docs typecheck",
-    "lint": "oxlint --deny-warnings . && node scripts/unused-files.mjs && node scripts/file-size-ratchet.mjs && node scripts/complexity-ratchet.mjs && node scripts/comment-check.mjs",
+    "lint": "oxlint --deny-warnings . && node scripts/unused-files.mjs && node scripts/file-size-ratchet.mjs && node scripts/complexity-ratchet.mjs && node scripts/comment-check.mjs && node scripts/factory-spec.mjs",
     "check:complexity": "node scripts/complexity-ratchet.mjs",
     "check:file-size": "node scripts/file-size-ratchet.mjs",
+    "check:factory": "node scripts/factory-spec.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --list-different --ignore-unknown .",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm --filter @factory/web build",
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
+    "ajv": "^8.20.0",
     "oxlint": "^1.93.0",
     "prettier": "^3.10.1",
     "typescript": "^5.9.3"

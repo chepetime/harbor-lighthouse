@@ -1,0 +1,25 @@
+# Harbor Lighthouse described in the Open Factory Spec. `pnpm check:factory` validates this tree
+# against vendor/open-factory-spec and the rules in scripts/factory-spec.mjs. See factory/README.md.
+schemaVersion: '0.1'
+name: Harbor Lighthouse
+description: A factory that turns work requested for a repository into a reviewed change.
+
+codeForges: [github]
+repositories:
+  - owner: chepetime
+    name: harbor-lighthouse
+
+# Must equal the AgentProfile defaults in packages/core/src/agent-profiles.ts; the check compares them.
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-5-5
+    reasoningLevel: medium
+
+x-harbour:
+  # Projects are registered with the backend at runtime, so `repositories` names only this
+  # factory's own repository rather than every project it works on.
+  projects: registered-at-runtime
+  # OFS sections this tree does not describe yet. A listed section must stay absent; remove it
+  # from the list in the change that adds it.
+  pending: [workers, skills, stages, blueprint, automations, runners, webhooks, scorers, benchmarks]
