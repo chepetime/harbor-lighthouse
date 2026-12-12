@@ -1,16 +1,17 @@
 'use client';
 // The first-run guide: check the coding agents on this machine, add a project, then approve the
-// commands its drafted repo profile gives agents. Actions and navigation come in as props.
+// commands its drafted repo profile gives agents and, optionally, fill its ticket settings from the
+// repository. Actions and navigation come in as props.
 import Link from 'next/link';
-import { Check, CircleCheck, FileText, RefreshCw, TriangleAlert } from 'lucide-react';
+import { Check, CircleCheck, FileText, FolderSearch, RefreshCw, TriangleAlert } from 'lucide-react';
 import { useState, useTransition, type ReactNode } from 'react';
-import { PROVIDER_NAMES, USER_PROVIDERS, type UserProvider } from '@factory/core';
-import type { ActionState } from '@/app/actions';
+import { PROVIDER_NAMES, TASK_MANAGER_LABELS, USER_PROVIDERS, type UserProvider } from '@factory/core';
+import type { ActionState, FilledSettings } from '@/app/actions';
 import { AddProjectForm } from '@/components/add-project-form';
 import { ProfileSummary } from '@/components/profile-summary';
 import { ProviderChecks, type TestProvider } from '@/components/provider-checks';
 import { providerReady, readyProviders, type OnboardingStep } from '@/lib/onboarding';
-import type { ProfileStatus } from '@/lib/settings';
+import type { ProfileStatus, ProjectSettings } from '@/lib/settings';
 import type { UserEnvironment } from '@/lib/user-settings';
 import { Badge } from '@factory/ui/components/badge';
 import { Button, buttonVariants } from '@factory/ui/components/button';
@@ -22,6 +23,7 @@ export interface OnboardingActions {
   addProject: (prev: ActionState, form: FormData) => Promise<ActionState>;
   draftProfile: (project: string) => Promise<ActionState>;
   approveProfile: (project: string) => Promise<ActionState>;
+  fillProjectSettings: (project: string) => Promise<{ error?: string; filled?: FilledSettings }>;
 }
 
 export interface OnboardingNavigation {
@@ -35,6 +37,7 @@ export interface OnboardingProject {
   name: string;
   profile?: ProfileStatus;
   profileError?: string;
+  settings?: ProjectSettings;
 }
 
 export interface OnboardingViewProps {
@@ -304,6 +307,7 @@ function ProfileStep({ project, actions, navigation }: OnboardingViewProps & { p
         </p>
       )}
       {profile && <ProfileDetails profile={profile} />}
+      <SettingsFill project={project} fill={actions.fillProjectSettings} onFilled={navigation.refresh} />
       <StepFooter>
         <ProfileButtons
           project={name}
@@ -424,5 +428,86 @@ function ProfileButtons({
         <RefreshCw aria-hidden="true" /> Check again
       </Button>
     </>
+  );
+}
+
+/**
+ * Optional: an agent finds the project's task manager and ticket commands, display name and icon in
+ * the repository, and saves them into settings left unset. It is the one step here that calls a model.
+ */
+function SettingsFill({
+  project,
+  fill,
+  onFilled,
+}: {
+  project: OnboardingProject;
+  fill: OnboardingActions['fillProjectSettings'];
+  onFilled: () => void;
+}) {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<{ error?: string; filled?: FilledSettings }>({});
+  const tm = result.filled?.task_manager ?? project.settings?.task_manager;
+  const configured = tm && tm.kind !== 'none';
+  const run = () =>
+    start(async () => {
+      const next = await fill(project.name);
+      setResult(next);
+      if (next.filled) onFilled();
+    });
+  return (
+    <section aria-labelledby="settings-fill" className="flex flex-col gap-3 rounded-xl border bg-card p-4">
+      <div>
+        <h3 id="settings-fill" className="text-sm font-medium">
+          Tickets and project details <span className="font-normal text-muted-foreground">(optional)</span>
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          An agent reads the repository, without changing it, to find your task manager (Jira, GitHub Issues,
+          Linear) and the commands that list and create tickets, plus a name and icon. It uses Claude Sonnet,
+          costs up to $2 and takes a few minutes. Settings you already chose stay.
+        </p>
+      </div>
+      {configured && (
+        <p className="flex items-center gap-2 text-sm">
+          <CircleCheck aria-hidden="true" className="size-4 text-emerald-600" />
+          Tickets from {TASK_MANAGER_LABELS[tm.kind]}
+          {tm.project_key && <span className="font-mono text-xs">{tm.project_key}</span>}
+        </p>
+      )}
+      {result.filled && (
+        <div role="status" className="flex flex-col gap-1 text-sm">
+          {!result.filled.task_manager_saved && (
+            <p className="text-muted-foreground">Kept the task manager already set.</p>
+          )}
+          {(result.filled.icon || result.filled.display_name) && (
+            <p>
+              {result.filled.icon} {result.filled.display_name}
+            </p>
+          )}
+          <p className="text-muted-foreground">{result.filled.summary}</p>
+        </div>
+      )}
+      {result.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {result.error}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" disabled={pending} onClick={run}>
+          {pending ? (
+            <LatticeLoader label="Exploring the repository…" fontSize={13} />
+          ) : (
+            <>
+              <FolderSearch aria-hidden="true" /> {configured ? 'Fill again' : 'Fill from repository'}
+            </>
+          )}
+        </Button>
+        <Link
+          href={`/projects/${project.name}/settings`}
+          className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+        >
+          Edit in Project settings
+        </Link>
+      </div>
+    </section>
   );
 }

@@ -4,6 +4,22 @@ This living document describes the implemented system. Update it when a change a
 
 The factory turns work requested for a local repository into a verified and reviewed change. A person approves the exact reviewed commit before publication.
 
+## Archeture architecture document
+
+The [Archeture](https://github.com/splitscale/archeture) Software Architecture Document lives in `.archeture/docs/factory-software-architecture/`. It includes component, deployment, data, and execution views, plus links to the code that supports selected claims. Use the overview on this page for orientation and the Archeture document for the diagrams and their discussion.
+
+Install Archeture using its [upstream instructions](https://github.com/splitscale/archeture#install). The initial document was created with [upstream revision `6bf1fa9`](https://github.com/splitscale/archeture/tree/6bf1fa9cd51614610a59e6b85e6f73068594e212). On macOS, the same revision can be built from source with `make build` in the upstream checkout.
+
+Run the following commands from the Factory repository root.
+
+```sh
+archeture index
+archeture validate
+archeture open
+```
+
+Run `archeture export --md` for a Markdown export. Commit changes to the document blocks and outline with the corresponding code change. The generated syntax graph and exports stay local. After rebuilding the graph, review any changed code references against the implementation before updating their fingerprints.
+
 ## System at a high level
 
 ```text

@@ -16,6 +16,12 @@ import {
   tendPullRequestsNow,
 } from '@/lib/factory';
 import { startProfileCheck } from '@/lib/profile-check';
+import {
+  removeRunMessageRun,
+  sendRunMessageRun,
+  type QueuedMessage,
+  type SendReply,
+} from '@/lib/run-session';
 import { saveAssignment } from '@/lib/team';
 import {
   createReviewTicketRun,
@@ -31,6 +37,7 @@ import {
   detectProjectSettingsRun,
   approveProfileRun,
   draftProfileRun,
+  projectSettings,
   saveProjectSettingsRun,
   type SettingsProposal,
 } from '@/lib/settings';
@@ -100,6 +107,33 @@ export async function addProject(_prev: ActionState, form: FormData): Promise<Ac
   const added = await registerProject(form);
   if ('error' in added) return added;
   redirect(`/projects/${added.name}/tasks/new`);
+}
+
+/** Sends a message to the task's working agent: queued, or now by ending its current step. */
+export async function sendRunMessage(
+  project: string,
+  id: string,
+  text: string,
+  now: boolean,
+): Promise<{ error?: string; reply?: SendReply }> {
+  if (!isProjectName(project) || !isTaskId(id)) return { error: 'Invalid task.' };
+  if (!text.trim()) return { error: 'Write a message first.' };
+  const sent = await sendRunMessageRun(project, id, text, now);
+  if (!sent.ok) return { error: sent.error };
+  // A reply started a new run: the page's stage and actions change with it.
+  if (sent.value.delivery === 'replied') revalidatePath(`/projects/${project}/tasks/${id}`);
+  return { reply: sent.value };
+}
+
+/** Takes back a queued message the agent has not received. */
+export async function removeRunMessage(
+  project: string,
+  id: string,
+  message: string,
+): Promise<{ error?: string; queued?: QueuedMessage[] }> {
+  if (!isProjectName(project) || !isTaskId(id)) return { error: 'Invalid task.' };
+  const removed = await removeRunMessageRun(project, id, message);
+  return removed.ok ? { queued: removed.value } : { error: removed.error };
 }
 
 /** Unregisters the project and deletes the factory's records for it; the repository stays. */
@@ -380,6 +414,52 @@ export async function detectProjectSettings(
   if (profile.ok) revalidatePath(`/projects/${project}/settings`);
   const drafted = profile.ok && profile.value.state === 'draft';
   return detected.ok ? { proposal: detected.value, drafted } : { error: detected.error, drafted };
+}
+
+/** What filling a project's settings from its repository found and kept. */
+export interface FilledSettings {
+  display_name?: string;
+  icon?: string;
+  task_manager: SettingsProposal['task_manager'];
+  summary: string;
+  /** False when a task manager was already set: the agent's proposal did not replace it. */
+  task_manager_saved: boolean;
+}
+
+/**
+ * Asks an agent to explore the repository, then saves what it found into settings left unset.
+ * A display name, icon or task manager the person already chose stays.
+ */
+export async function fillProjectSettings(
+  project: string,
+): Promise<{ error?: string; filled?: FilledSettings }> {
+  if (!isProjectName(project)) return { error: 'Invalid project.' };
+  const [detected, current] = await Promise.all([
+    detectProjectSettingsRun(project),
+    projectSettings(project),
+  ]);
+  if (!detected.ok) return { error: detected.error };
+  if (!current.ok) return { error: current.error };
+  const p = detected.value;
+  const keep = current.value.task_manager.kind !== 'none';
+  const merged = {
+    ...current.value,
+    display_name: current.value.display_name || p.display_name,
+    icon: current.value.icon || p.icon,
+    task_manager: keep ? current.value.task_manager : p.task_manager,
+  };
+  const saved = await saveProjectSettingsRun(project, merged);
+  if (!saved.ok) return { error: saved.error };
+  revalidatePath('/', 'layout');
+  return {
+    filled: {
+      display_name: saved.value.display_name,
+      icon: saved.value.icon,
+      task_manager: saved.value.task_manager,
+      summary: p.summary,
+      task_manager_saved: !keep,
+    },
+  };
 }
 
 /** Drafts the repo profile from the repository when it is missing. */

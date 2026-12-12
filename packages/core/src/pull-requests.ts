@@ -431,6 +431,14 @@ export const ReviewPayload = z
 export type ReviewPayload = z.infer<typeof ReviewPayload>;
 
 export const TaskManagerKind = z.enum(['none', 'jira', 'github', 'linear', 'other']);
+/** How each task manager kind is named to people. */
+export const TASK_MANAGER_LABELS: Record<z.infer<typeof TaskManagerKind>, string> = {
+  none: 'None',
+  jira: 'Jira',
+  github: 'GitHub Issues',
+  linear: 'Linear',
+  other: 'Other',
+};
 export const TaskManager = z.object({
   kind: TaskManagerKind.default('none'),
   /** The CLI used to talk to it, e.g. `acli` or `gh`. */

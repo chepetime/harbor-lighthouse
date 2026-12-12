@@ -2,7 +2,14 @@
 // per project (Postgres when configured, else a file), so they follow the project's other records.
 import { join } from 'node:path';
 import { z } from 'zod';
-import { ProjectName, ProjectSettings, TaskManager } from '@factory/core';
+import {
+  ProjectName,
+  ProjectSettings,
+  TaskManager,
+  githubRepoOf,
+  withTaskManagerDefaults,
+} from '@factory/core';
+import { remoteUrl } from '@factory/adapters-git';
 import type { DataStorage } from '@factory/adapters-data';
 import type { ProjectStore } from '@factory/adapters-fs';
 import { run } from '@factory/adapters-process';
@@ -116,6 +123,28 @@ export class ProjectSettingsService {
     const proposal = SettingsProposal.safeParse(await this.detector(repo));
     if (!proposal.success)
       throw new Conflict('The exploring agent returned an unexpected answer; try again.');
-    return proposal.data;
+    return withGitHubFallback(proposal.data, repo);
   }
+}
+
+/**
+ * Many repositories track work in GitHub Issues without writing it down, so the agent finds no
+ * tracker. When it proposes none, or GitHub without commands, and origin is on GitHub, the proposal
+ * becomes GitHub Issues with the gh defaults. What the agent did fill stays.
+ */
+async function withGitHubFallback(proposal: SettingsProposal, repo: string): Promise<SettingsProposal> {
+  const found = proposal.task_manager;
+  if (found.kind !== 'none' && found.kind !== 'github') return proposal;
+  const github = githubRepoOf(await remoteUrl(repo).catch(() => undefined));
+  if (!github) return proposal;
+  const task_manager = withTaskManagerDefaults({
+    ...found,
+    kind: 'github',
+    project_key: found.project_key || github,
+  });
+  const summary =
+    found.kind === 'none'
+      ? `${proposal.summary} No tracker is documented, but origin is GitHub (${github}), so GitHub Issues through gh is proposed with default commands.`
+      : proposal.summary;
+  return { ...proposal, task_manager, summary: summary.trim() };
 }

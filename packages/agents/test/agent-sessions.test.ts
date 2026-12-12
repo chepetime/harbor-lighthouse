@@ -59,3 +59,39 @@ test('the task text says which tickets it builds on: merged, or stacked on the o
   });
   assert.doesNotMatch(alone.prompt, /builds on/);
 });
+
+test('linked ticket context reaches fresh and resumed agents even if one lookup fails', async () => {
+  const github = 'https://github.com/owner/repo/issues/';
+  const linked = {
+    ...issue,
+    blocked_by: [],
+    remote_tickets: [
+      { key: '#47', url: github + '47' },
+      { key: '#48', url: github + '48' },
+      { key: 'OTHER-1', title: 'Another tracker' },
+    ],
+  };
+  const input = {
+    agent,
+    issues: { ...issues, get: async () => linked },
+    profile,
+    readIssueBody: async (url: string) => {
+      if (url === github + '47') return 'Stage the policies and render sample disclosures.';
+      throw new Error('Private authentication error');
+    },
+  };
+  const fresh = await buildAgentSession({ ...input, task: { ...task, agent_session: undefined } });
+  const resumed = await buildAgentSession({
+    ...input,
+    task: { ...task, agent_session_provider: 'claude' },
+    reply: 'Continue with the issue requirements.',
+  });
+  for (const { prompt } of [fresh, resumed]) {
+    assert.match(prompt, /external source material/);
+    assert.match(prompt, /Stage the policies and render sample disclosures/);
+    assert.match(prompt, /#48 .*\n\(Factory could not load the GitHub issue body\.\)/);
+    assert.match(prompt, /OTHER-1 Another tracker/);
+    assert.doesNotMatch(prompt, /Private authentication error/);
+  }
+  assert.match(resumed.prompt, /Continue with the issue requirements/);
+});

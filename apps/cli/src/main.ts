@@ -31,6 +31,7 @@ and no pull request is opened until a human approves the reviewed commit.
 Setup
   project add --name <name> --repo <abs-path>     Register a repository
   project list                                    List registered projects (JSON)
+  project remove --name <name>                    Delete a project's factory records, not its repository (needs the backend)
   profile init --project <name>                   Draft <data-root>/<name>/profile.yaml for you to approve
   profile check --project <name>                  Validate the approved profile
   doctor                                          Check Node, git, pnpm, gh and Claude sign-in
@@ -205,21 +206,11 @@ export async function main(argv: string[]): Promise<number> {
         out(task.id);
         return 0;
       }
-      case 'project':
-        if (sub === 'add') {
-          const created = await projects.add(required(v.name, 'name'), required(v.repo, 'repo'));
-          out(`Project added: ${created.name}`);
-          const { ensureProfileDraft } = await import('@factory/backend/profile-draft');
-          const draft = await ensureProfileDraft(root, created.name, created.repo);
-          process.stderr.write(
-            draft.status === 'failed'
-              ? `Could not draft the profile: ${draft.error}. Run \`harbor profile init --project ${created.name}\` to retry.\n`
-              : `Profile ${draft.status === 'drafted' ? 'drafted' : 'already exists'}: ${draft.path}\nReview it, set approved_at, then run \`harbor profile check --project ${created.name}\`.\n`,
-          );
-          return 0;
-        }
-        if (sub === 'list') return (out(await projects.list()), 0);
+      case 'project': {
+        const code = await projectCommand(sub, v.name, v.repo, root, projects);
+        if (code !== undefined) return code;
         break;
+      }
       case 'profile':
         if (sub === 'check') {
           await fsAdapter.readProfile(root, project());
@@ -361,6 +352,43 @@ export async function main(argv: string[]): Promise<number> {
     if (error instanceof UsageError) process.stderr.write('Run `harbor --help` for usage.\n');
     return error instanceof UsageError ? 2 : 1;
   }
+}
+
+/** `project add|list|remove`; undefined for an unknown subcommand, which prints the usage. */
+async function projectCommand(
+  sub: string | undefined,
+  name: string | undefined,
+  repo: string | undefined,
+  root: string,
+  projects: ReturnType<typeof storageFor>['projects'],
+): Promise<number | undefined> {
+  if (sub === 'add') {
+    const created = await projects.add(required(name, 'name'), required(repo, 'repo'));
+    out(`Project added: ${created.name}`);
+    const { ensureProfileDraft } = await import('@factory/backend/profile-draft');
+    const draft = await ensureProfileDraft(root, created.name, created.repo);
+    process.stderr.write(
+      draft.status === 'failed'
+        ? `Could not draft the profile: ${draft.error}. Run \`harbor profile init --project ${created.name}\` to retry.\n`
+        : `Profile ${draft.status === 'drafted' ? 'drafted' : 'already exists'}: ${draft.path}\nReview it, set approved_at, then run \`harbor profile check --project ${created.name}\`.\n`,
+    );
+    return 0;
+  }
+  if (sub === 'list') return (out(await projects.list()), 0);
+  if (sub === 'remove') {
+    // Through the backend: it refuses while the project's runs or reviews work, and removes
+    // the worktrees and branches they left in the repository.
+    const { backendCall, closeBackendClient } = await import('@factory/backend-client');
+    const project = required(name, 'name');
+    try {
+      await backendCall('RemoveProject', { project, id: '' });
+    } finally {
+      closeBackendClient();
+    }
+    out(`Project removed: ${project}. The repository was not touched.`);
+    return 0;
+  }
+  return undefined;
 }
 
 async function taskViaBackend(

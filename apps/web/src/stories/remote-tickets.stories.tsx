@@ -80,7 +80,15 @@ export const Promote: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('link', { name: 'Task DEM-4' })).toBeVisible();
     await expect(canvas.queryByRole('checkbox', { name: 'Select #217' })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: 'Select the 2 shown without a task' }));
+    const all = canvas.getByRole('checkbox', { name: 'Select all shown tickets without a task' });
+    await userEvent.click(all);
+    await expect(canvas.getByText('2 selected')).toBeVisible();
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select none of the shown tickets' }));
+    await expect(canvas.getByText('Select all 2')).toBeVisible();
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select #219' }));
+    await expect(canvas.getByText('1 selected')).toBeVisible();
+    await expect(all).toHaveAttribute('aria-checked', 'mixed');
+    await userEvent.click(canvas.getByRole('button', { name: 'Select all 2' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Create 2 tasks' }));
     await expect(args.onPromote).toHaveBeenCalledWith([
       {

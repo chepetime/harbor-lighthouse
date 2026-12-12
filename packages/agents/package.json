@@ -9,6 +9,7 @@
     "@factory/adapters-claude": "workspace:*",
     "@factory/adapters-data": "workspace:*",
     "@factory/adapters-fs": "workspace:*",
+    "@factory/adapters-github": "workspace:*",
     "@factory/core": "workspace:*",
     "@factory/dispatcher": "workspace:*",
     "@factory/driver": "workspace:*",

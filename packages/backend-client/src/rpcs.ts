@@ -65,6 +65,10 @@ export const RPCS = {
   GetAgentStats: ['Snapshot', 'Snapshot'],
   /** A task's session log: agent messages, tool calls and results, live while a run works. */
   GetRunSession: ['Target', 'Snapshot'],
+  /** json: { id, text, now? }; queues a message for the task's working agent, or ends its step with `now`. */
+  SendRunMessage: ['SettingsUpdate', 'Snapshot'],
+  /** json: { id, message }; takes back a queued message the agent has not received. */
+  RemoveRunMessage: ['SettingsUpdate', 'Snapshot'],
   /** Chats with agents. Send returns at once; poll GetChat for the reply (`partial` while it runs). */
   ListChats: ['Snapshot', 'Snapshot'],
   GetChat: ['Snapshot', 'Snapshot'],

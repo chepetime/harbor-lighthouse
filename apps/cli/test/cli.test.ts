@@ -59,6 +59,9 @@ test('projects: add, duplicate, list and intake without --repo', async () => {
   assert.equal(factory(root, 'project', 'add', '--name', 'demo', '--repo', repo).code, 1);
   assert.deepEqual(JSON.parse(factory(root, 'project', 'list').stdout), [{ name: 'demo', repo }]);
   assert.equal(factory(root, 'intake', '--project', 'demo', 'Do it').code, 0);
+  const remove = factory(root, 'project', 'remove');
+  assert.equal(remove.code, 2);
+  assert.match(remove.stderr, /missing required --name/);
 });
 
 test('project add drafts an unapproved profile that check rejects until approved', async () => {

@@ -18,6 +18,17 @@ export interface ToolGuard {
   check(toolName: string, input: Record<string, unknown>): string | undefined;
 }
 
+/** The person's messages to a working agent call, held by the backend until the call takes them. */
+export interface TurnInbox {
+  /** Takes every queued message, oldest first; empty when none waits. */
+  take(): string[];
+  /**
+   * Registers how to end the call's current step early, for a message sent with "now". Called
+   * once the call can take input; the returned function unregisters it when the call ends.
+   */
+  attach(interrupt: () => Promise<void>): () => void;
+}
+
 export interface ModelRun {
   /** The workflow step making the request, for logs and test doubles. */
   step?: string;
@@ -43,6 +54,11 @@ export interface ModelRun {
   stallMs?: number;
   /** Most this call may spend. */
   maxBudgetUsd?: number;
+  /**
+   * Messages the person sends while this call works. A provider that can take input mid-call
+   * delivers them as the next turn of the same session; one that cannot leaves them queued.
+   */
+  inbox?: TurnInbox;
   /** Most input plus output tokens this call may use, for providers that report tokens, not dollars. */
   maxTokens?: number;
   /** Session to continue, for providers that can resume. */

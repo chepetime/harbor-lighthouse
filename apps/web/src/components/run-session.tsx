@@ -1,22 +1,31 @@
 'use client';
 // A run's whole session, like a terminal transcript: the agent's messages, each tool call with its
 // input, and the result under it. Polls while the run works and follows the bottom.
-import { ChevronRight, LoaderCircle } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AgentAvatar } from '@/components/agent-avatar';
 import { CallChip, iconForTool } from '@factory/ui/components/call-chip';
 import { LocalTime } from '@/components/local-time';
 import { Markdown } from '@/components/markdown';
+import { NowRunning, type NowProcess } from '@/components/now-running';
+import { publishRunQueue, type QueuedMessage } from '@/components/run-queue';
 import type { TaskRecord } from '@factory/core';
 import { cn } from '@factory/ui/lib/utils';
 
 type Entry =
   | { at: string; kind: 'run'; text: string }
+  | { at: string; kind: 'user'; text: string }
   | { at: string; kind: 'text'; text: string; step?: string; sub?: boolean }
   | { at: string; kind: 'tool'; tool: string; input: string; call?: string; step?: string; sub?: boolean }
   | { at: string; kind: 'result'; ok: boolean; text: string; call?: string; sub?: boolean };
-type Session = { entries: Entry[]; live: boolean };
+type Session = {
+  entries: Entry[];
+  live: boolean;
+  processes?: NowProcess[];
+  queued?: QueuedMessage[];
+  interruptible?: boolean;
+};
 
 const POLL_MS = 1500;
 
@@ -53,6 +62,7 @@ function ToolCall({
             name={toolName(tool.tool)}
             argument={tool.input}
             status={running ? 'running' : result?.ok === false ? 'error' : 'done'}
+            {...(running ? { startedAt: Date.parse(tool.at) } : {})}
             {...(Number.isFinite(took) && took >= 0 ? { durationMs: took } : {})}
             size={24}
             radius={6}
@@ -117,10 +127,22 @@ export function RunSessionView({
 }) {
   const router = useRouter();
   const [session, setSession] = useState(initial);
+  const [polledAt, setPolledAt] = useState(() => Date.now());
   const end = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
   useEffect(() => setSession(initial), [initial]);
+  // The composer shows what waits for the agent; it reads it from this poll rather than its own.
+  useEffect(
+    () =>
+      publishRunQueue({
+        project,
+        id: runId,
+        queued: session.queued ?? [],
+        interruptible: session.interruptible ?? false,
+      }),
+    [project, runId, session.queued, session.interruptible],
+  );
   useEffect(() => {
     if (!session.live) return;
     let alive = true;
@@ -131,6 +153,7 @@ export function RunSessionView({
       if (!alive || !res?.ok) return;
       const next = (await res.json()) as Session;
       setSession(next);
+      setPolledAt(Date.now());
       // The run ended: reload the page so stage, actions and the reply box catch up.
       if (!next.live) router.refresh();
     }, POLL_MS);
@@ -188,7 +211,18 @@ export function RunSessionView({
     }
     if (e.kind === 'result') return;
     flush(`t${i}`);
-    if (e.kind === 'run')
+    if (e.kind === 'user')
+      blocks.push(
+        <div key={i} className="flex justify-end">
+          <div className="max-w-[85%] rounded-2xl rounded-br-md bg-primary/10 px-3 py-2 text-sm leading-relaxed">
+            <p className="mb-0.5 text-xs font-medium text-muted-foreground">
+              You, while {author.name} worked
+            </p>
+            <p className="whitespace-pre-wrap">{e.text}</p>
+          </div>
+        </div>,
+      );
+    else if (e.kind === 'run')
       blocks.push(
         <div key={i} className="flex items-center gap-3 py-1 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" aria-hidden />
@@ -226,9 +260,12 @@ export function RunSessionView({
         </p>
       )}
       {session.live && (
-        <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
-          <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden /> {author.name} is working
-        </p>
+        <NowRunning
+          entries={session.entries}
+          {...(session.processes ? { processes: session.processes } : {})}
+          author={author.name}
+          polledAt={polledAt}
+        />
       )}
       <div ref={end} />
     </div>

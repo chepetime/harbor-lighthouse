@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { storageFor } from '@factory/adapters-data';
@@ -55,6 +56,56 @@ test('settings default, save without empty fields, and detection proposes withou
   );
   answer = { nonsense: true };
   await assert.rejects(settings.detect({ project: 'app' }), /unexpected answer/);
+});
+
+test('detection proposes GitHub Issues with gh defaults when no tracker is documented and origin is GitHub', async (t) => {
+  const base = await mkdtemp(join(tmpdir(), 'factory-settings-github-'));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const root = join(base, 'data');
+  const github = join(base, 'github');
+  const plain = join(base, 'plain');
+  for (const [dir, remote] of [
+    [github, 'git@github.com:acme/app.git'],
+    [plain, 'https://gitlab.com/acme/app.git'],
+  ] as const) {
+    await mkdir(dir);
+    execFileSync('git', ['init', '-q', dir]);
+    execFileSync('git', ['remote', 'add', 'origin', remote], { cwd: dir });
+  }
+  const storage = storageFor(root);
+  await storage.projects.add('github', github);
+  await storage.projects.add('plain', plain);
+  let manager: object = { kind: 'none' };
+  const settings = new ProjectSettingsService(root, storage, storage.projects, async () => ({
+    display_name: 'App',
+    icon: '🗳️',
+    task_manager: manager,
+    summary: 'Work is tracked in TODO.md.',
+    evidence: [],
+  }));
+
+  const proposed = await settings.detect({ project: 'github' });
+  assert.equal(proposed.task_manager.kind, 'github');
+  assert.equal(proposed.task_manager.project_key, 'acme/app');
+  assert.equal(proposed.task_manager.cli, 'gh');
+  assert.match(proposed.task_manager.list_tickets!, /^gh issue list --state open/);
+  assert.match(
+    proposed.summary,
+    /^Work is tracked in TODO\.md\. No tracker is documented, but origin is GitHub \(acme\/app\)/,
+  );
+  assert.equal((await settings.detect({ project: 'plain' })).task_manager.kind, 'none');
+
+  manager = { kind: 'github', list_tickets: 'gh issue list --label ready --json number,title' };
+  const partial = await settings.detect({ project: 'github' });
+  assert.equal(partial.task_manager.list_tickets, 'gh issue list --label ready --json number,title');
+  assert.match(partial.task_manager.create_ticket!, /^gh issue create/);
+  assert.equal(partial.summary, 'Work is tracked in TODO.md.');
+
+  manager = { kind: 'jira', cli: 'acli' };
+  assert.deepEqual((await settings.detect({ project: 'github' })).task_manager, {
+    kind: 'jira',
+    cli: 'acli',
+  });
 });
 
 test('a picked accent is saved and read back; an empty one goes back to the name color', async (t) => {

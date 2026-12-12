@@ -46,6 +46,8 @@ export interface CallChipProps {
   expectedMs?: number;
   /** The call's recorded duration, shown once it is done or failed. */
   durationMs?: number;
+  /** When a running call started (epoch ms), so its timer survives a reload; absent counts from mount. */
+  startedAt?: number;
   /** Chip height in px. Font, padding and glyph follow. */
   size?: number;
   radius?: number;
@@ -74,6 +76,7 @@ export function CallChip({
   status,
   expectedMs = 2500,
   durationMs,
+  startedAt: startedAtMs,
   size = 34,
   radius = 10,
   color = 'currentColor',
@@ -170,8 +173,9 @@ export function CallChip({
       return undefined;
     }
     setLive(true);
-    const startedAt = performance.now();
-    write(0);
+    const startedAt =
+      performance.now() - (startedAtMs === undefined ? 0 : Math.max(0, Date.now() - startedAtMs));
+    write(performance.now() - startedAt);
     if (reduceMotion()) {
       const id = setInterval(() => write(performance.now() - startedAt), 100);
       return () => {
@@ -189,7 +193,7 @@ export function CallChip({
       cancelAnimationFrame(raf);
       write(performance.now() - startedAt);
     };
-  }, [status, durationMs]);
+  }, [status, durationMs, startedAtMs]);
   useEffect(() => {
     const ms = showTimer && clock.current.ms ? Math.round(clock.current.ms) : 0;
     const when = status === 'done' && ms ? ` in ${ms} ms` : status === 'error' && ms ? ` after ${ms} ms` : '';
