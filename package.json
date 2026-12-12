@@ -49,11 +49,11 @@
     "harness:stats": "node scripts/harness-stats.mjs"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
-    "oxlint": "^1.93.0",
-    "prettier": "^3.10.1",
+    "oxlint": "^1.97.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.9.3"
   },
   "dependencies": {
